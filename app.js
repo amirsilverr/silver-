@@ -2,15 +2,20 @@
 
 const STORAGE_KEY="amir_series_manager_v3";
 const OMDB_KEY_STORAGE="silver_tv_omdb_api_key";
-const DEFAULT_OMDB_API_KEYS=["d9393270","e48f39d4","5e376a0c","76a3cfaf","16b790e1"];
+const DEFAULT_OMDB_API_KEYS=["d9393270","e48f39d4","5e376a0c","76a3cfaf","16b790e1","7ad7f5f5","85fa2df0","5365b6c7","78af90ed","69510158"];
 const DEFAULT_OMDB_API_KEY=DEFAULT_OMDB_API_KEYS[0];
 const OMDB_ACTIVE_INDEX_STORAGE="silver_tv_omdb_active_default_index";
 let omdbDefaultKeyIndex=0;
 const POSTER_CACHE_STORAGE="silver_tv_omdb_posters_v1";
+const OMDB_RESPONSE_CACHE_STORAGE="silver_tv_omdb_response_cache_v1";
+const OMDB_RESPONSE_CACHE_MAX=240;
+const POSTER_CACHE_MAX=600;
 let omdbApiKey=DEFAULT_OMDB_API_KEY;
 let omdbPersonalKey="";
 let posterCache={};
+let omdbResponseCache={};
 const posterRequests=new Map();
+const omdbJsonRequests=new Map();
 try{
   omdbPersonalKey=localStorage.getItem(OMDB_KEY_STORAGE)||"";
   omdbDefaultKeyIndex=Math.max(0,Math.min(DEFAULT_OMDB_API_KEYS.length-1,Number(localStorage.getItem(OMDB_ACTIVE_INDEX_STORAGE)||0)||0));
@@ -49,21 +54,79 @@ async function omdbFetch(url,options){
   return lastResponse;
 }
 try{posterCache=JSON.parse(localStorage.getItem(POSTER_CACHE_STORAGE)||"{}");if(!posterCache||typeof posterCache!=="object")posterCache={};}catch{posterCache={};}
+try{omdbResponseCache=JSON.parse(localStorage.getItem(OMDB_RESPONSE_CACHE_STORAGE)||"{}");if(!omdbResponseCache||typeof omdbResponseCache!=="object")omdbResponseCache={};}catch{omdbResponseCache={};}
+function getOmdbCacheSizeBytes(){
+  let total=0;
+  [POSTER_CACHE_STORAGE,OMDB_RESPONSE_CACHE_STORAGE].forEach(key=>{
+    try{const value=localStorage.getItem(key)||"";total+=new TextEncoder().encode(key+value).length;}catch{}
+  });
+  return total;
+}
+function formatCacheSize(bytes){
+  if(bytes<1024)return `${bytes} B`;
+  if(bytes<1024*1024)return `${(bytes/1024).toFixed(bytes<10*1024?1:0)} KB`;
+  return `${(bytes/(1024*1024)).toFixed(2)} MB`;
+}
+const cacheManagementModal=document.getElementById("cacheManagementModal");
+const cacheSizeValue=document.getElementById("cacheSizeValue");
+function refreshCacheSizeDisplay(){if(cacheSizeValue)cacheSizeValue.textContent=formatCacheSize(getOmdbCacheSizeBytes());}
+function openCacheManagement(){refreshCacheSizeDisplay();cacheManagementModal?.classList.add("open");}
+function closeCacheManagement(){cacheManagementModal?.classList.remove("open");}
+document.getElementById("clearCacheOpen")?.addEventListener("click",openCacheManagement);
+document.getElementById("cacheManagementClose")?.addEventListener("click",closeCacheManagement);
+cacheManagementModal?.addEventListener("click",event=>{if(event.target===cacheManagementModal)closeCacheManagement();});
+document.getElementById("cacheManagementClear")?.addEventListener("click",()=>{
+  posterCache={};omdbResponseCache={};
+  try{localStorage.removeItem(POSTER_CACHE_STORAGE);localStorage.removeItem(OMDB_RESPONSE_CACHE_STORAGE);}catch{}
+  refreshCacheSizeDisplay();closeCacheManagement();
+  const clearButton=document.getElementById("clearCacheOpen");
+  if(clearButton){clearButton.dataset.cacheCleared="true";setTimeout(()=>delete clearButton.dataset.cacheCleared,1800);}
+  toast("Cache cleared successfully.");
+});
 function posterKey(title){return String(title||"").trim().toLowerCase();}
 function getCachedPoster(title){return posterCache[posterKey(title)]||"";}
+function savePosterCache(){
+  const entries=Object.entries(posterCache).filter(([,value])=>typeof value==="string"&&value.trim());
+  posterCache=Object.fromEntries(entries.slice(-POSTER_CACHE_MAX));
+  try{localStorage.setItem(POSTER_CACHE_STORAGE,JSON.stringify(posterCache));}catch{}
+}
+function omdbCacheKey(url){
+  try{const parsed=new URL(url,location.href);parsed.searchParams.delete("apikey");const params=[...parsed.searchParams.entries()].sort(([a,av],[b,bv])=>a.localeCompare(b)||av.localeCompare(bv));return `${parsed.pathname}?${params.map(([k,v])=>`${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&")}`;}catch{return String(url).replace(/([?&])apikey=[^&]+/i,"$1");}
+}
+function saveOmdbResponseCache(){
+  const entries=Object.entries(omdbResponseCache).filter(([,entry])=>entry&&entry.data&&entry.expiresAt>Date.now());
+  omdbResponseCache=Object.fromEntries(entries.slice(-OMDB_RESPONSE_CACHE_MAX));
+  try{localStorage.setItem(OMDB_RESPONSE_CACHE_STORAGE,JSON.stringify(omdbResponseCache));}catch{}
+}
+async function fetchOmdbJsonCached(url,ttl=7*24*60*60*1000){
+  const key=omdbCacheKey(url),cached=omdbResponseCache[key];
+  if(cached&&cached.expiresAt>Date.now())return cached.data;
+  if(cached)delete omdbResponseCache[key];
+  if(omdbJsonRequests.has(key))return omdbJsonRequests.get(key);
+  const request=(async()=>{
+    try{
+      const response=await omdbFetch(url),data=await response.json();
+      if(data?.Response==="True"){
+        omdbResponseCache[key]={data,expiresAt:Date.now()+ttl};
+        saveOmdbResponseCache();
+      }
+      return data;
+    }finally{omdbJsonRequests.delete(key);}
+  })();
+  omdbJsonRequests.set(key,request);
+  return request;
+}
 async function getPosterByTitle(title,type="series"){
   if(typeof title!=="string"||!title.trim()||!omdbApiKey)return "";
   const key=posterKey(title);
-  if(Object.prototype.hasOwnProperty.call(posterCache,key))return posterCache[key]||"";
+  if(posterCache[key])return posterCache[key];
   if(posterRequests.has(key))return posterRequests.get(key);
   const request=(async()=>{
     try{
       const url=`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(title.trim())}&type=${type==="movie"?"movie":"series"}`;
-      const response=await omdbFetch(url);
-      const result=await response.json();
+      const result=await fetchOmdbJsonCached(url,14*24*60*60*1000);
       const poster=result?.Response==="True"&&result?.Search?.[0]?.Poster&&result.Search[0].Poster!=="N/A"?result.Search[0].Poster:"";
-      posterCache[key]=poster;
-      try{localStorage.setItem(POSTER_CACHE_STORAGE,JSON.stringify(posterCache));}catch{}
+      if(poster){posterCache[key]=poster;savePosterCache();}
       document.querySelectorAll("img[data-poster-title]").forEach(img=>{
         if(img.dataset.posterTitle!==key||!poster)return;
         img.src=poster;img.style.display="block";
@@ -81,36 +144,17 @@ function hydratePosters(){
   const names=[...data.series,...data.watchlist,...data.amirWatched,...data.amirWant,...data.topList.map(resolveFavorite).filter(Boolean),...data.customLists.flatMap(l=>l.items),...(data.overviewItems||[]),]
     .filter(item=>item&&item.name&&!item.poster).map(item=>item.name);
   [...new Set(names.map(posterKey))].forEach(key=>{
-    if(!Object.prototype.hasOwnProperty.call(posterCache,key)&&!posterRequests.has(key))getPosterByTitle(key);
+    if(!posterCache[key]&&!posterRequests.has(key))getPosterByTitle(key);
   });
 }
 
-const defaultData={series:[],watchlist:[],topList:[],amirWatched:[],amirWant:[],customLists:[],overviewItems:[],telegramUrl:"https://t.me/silvertv24"};
+const AMIR_COLLECTIONS_MIGRATION="silver_tv_amir_collections_v1";
+const AMIR_WATCHED_SEED=["Breaking Bad","Better call Saul","Game of Thrones","Dark","Chernobyl","Mr.robot","Money Heist","Peaky blinders","Attack on titan","Hannibal","Dexter","Sopranos","Prison Break","Vikings","Gravity Falls","Death Note","Loki","Sherlock","Punisher","Stranger Things","House","House of the Dragon","Grimm","The Boys","Arcane","Band of Brothers","Lucifer","Severance","Moon Knight","Dexter(Resurrection)","Andor","Succession","Ben 10(Ultimate Alien)","Ben 10(Alien Force)","Ben 10","Rick and Morty","Avatar","Clone Wars","Bojack Horseman","Ben 10(Omniverse)","The Queen's Gambit","Alice in Borderland","Squid Game","Doctor who","Disenchantment","Berlin and the Lady with an Ermine","Berlin","VisionQuest","It(welcome to Derry)","Dexter(New Blood)","Knight of Seven Kingdoms","Pluribus","Wednesday","Merlin","Obi-Wan kenobi","Mandalorian","Maul","Avatar: The Last Airbender","Dexter(Original Sin)","Vikings(Valhalla)","Gen V","Black mirror","What if","Star Wars: Rebels","Bad Batch","Takopi's Original Sin","Kung Fu Panda: Legends of Awesomeness","Lost in space","The Last of Us","Narcos","Tales of the jedi","Penguin","Hawkeye","Ahsoka","WandaVision","Tales of underworld","Tales of the empire","Boba fett","From","Legend of the korra","Under the dome","War Land and Sea","Adolescence","Kaleidoscope","Baymax","I am Groot","The silent sea","Acolyte"];
+const AMIR_WANT_SEED=["the wire","westworld","Person of Interest","lost","the oA","Mentalist","spartacus","you","Six feet under","Fringe","House of cards","Fargo","vampire","the 100","Mindhunter","Last kingdom","Ozark","Twin Peaks","mad men","mouse","friends","Office","Walking dead","Witcher","Daredevil","Invincible","Silo","True Detective","Supernatural"];
+
+const defaultData={series:[],watchlist:[],topList:[],amirWatched:[],amirWant:[],customLists:[],overviewItems:[],telegramUrl:"https://t.me/silvertv24_bot"};
 
 let data=loadData();
-
-// One-time import of Amir's supplied read-only series collections.
-const AMIR_COLLECTIONS_MIGRATION="silver_tv_amir_collections_v1";
-const AMIR_WATCHED_SEED=["Breaking Bad","Better call Saul","Game of Thrones","Dark","Chernobyl","Mr.robot","Money Heist","Peaky blinders","Attack on titan","Hannibal","Dexter","Sopranos","Prison Break","Vikings","Gravity Falls","Death Note","Loki","Sherlock","Punisher","Stranger Things","Dr House","House of the Dragon","Grimm","The Boys","Arcane","Band of Brothers","Lucifer","Severance","Moon Knight","Dexter(Resurrection)","Andor","Succession","Ben 10(Ultimate Alien)","Ben 10(Alien Force)","Ben 10","Rick and Morty","Avatar","Clone Wars","Bojack Horseman","Ben 10(Omniverse)","The Queen's Gambit","Alice in Borderland","Squid Game","Doctor who","Disenchantment","Berlin and the Lady with an Ermine","Berlin","VisionQuest","It(welcome to Derry)","Dexter(New Blood)","Knight of Seven Kingdoms","Pluribus","Wednesday","Merlin","Obi-Wan kenobi","Mandalorian","Maul","Avatar: The Last Airbender","Dexter(Original Sin)","Vikings(Valhalla)","Gen V","Black mirror","What if","Star Wars: Rebels","Bad Batch","Takopi's Original Sin","Kung Fu Panda: Legends of Awesomeness","Lost in space","The Last of Us","Narcos","Tales of the jedi","Penguin","Hawkeye","Ahsoka","WandaVision","Tales of underworld","Tales of the empire","Boba fett","From","Legend of the korra","Under the dome","War Land and Sea","Adolescence","Kaleidoscope","Baymax","I am Groot","The silent sea","Acolyte"];
-const AMIR_WANT_SEED=["the wire","westworld","Person of Interest","lost","the oA","Mentalist","spartacus","you","Six feet under","Fringe","House of cards","Fargo","vampire","the 100","Mindhunter","Last kingdom","Ozark","Twin Peaks","mad men","mouse","friends","Office","Walking dead","Witcher","Daredevil","Invincible","Silo","True Detective","Supernatural"];
-function seedAmirCollection(key,names,status){
-  const list=Array.isArray(data[key])?data[key]:[];
-  const existing=new Set(list.map(item=>cleanName(item?.name).toLowerCase()));
-  names.forEach(name=>{
-    const clean=cleanName(name),normalized=clean.toLowerCase();
-    if(!clean||existing.has(normalized))return;
-    list.push(normalizeItem({id:uid(),name:clean,status,addedAt:new Date().toISOString()}));
-    existing.add(normalized);
-  });
-  data[key]=list;
-}
-try{
-  if(localStorage.getItem(AMIR_COLLECTIONS_MIGRATION)!=="done"){
-    seedAmirCollection("amirWatched",AMIR_WATCHED_SEED,"Watched");
-    seedAmirCollection("amirWant",AMIR_WANT_SEED,"Planned");
-    if(save())localStorage.setItem(AMIR_COLLECTIONS_MIGRATION,"done");
-  }
-}catch(error){console.warn("Could not import Amir's collections:",error);}
 
 let editingId=null;
 let editingTarget="series";
@@ -120,7 +164,7 @@ const editModes={series:false,watchlist:false,topList:false,amirWatched:false,am
 const privateEditUnlocked={amirWatched:false,amirWant:false};
 const PRIVATE_EDIT_PASSWORD="amir13";
 
-function cloneDefault(){return JSON.parse(JSON.stringify(defaultData));}
+function cloneDefault(){const copy=JSON.parse(JSON.stringify(defaultData));copy.amirWatched=mergeAmirSeed(AMIR_WATCHED_SEED,"Watched",[],"amirWatched");copy.amirWant=mergeAmirSeed(AMIR_WANT_SEED,"Planned",[],"amirWant");return copy;}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 function cleanName(s){return String(s??"").trim().replace(/\s+/g," ");}
 function isValidReleaseYear(value){
@@ -155,10 +199,30 @@ function normalizeItem(item){
   };
 }
 
-function loadData(){
+function mergeAmirSeed(names,status,savedItems,key){
+  const existing=Array.isArray(savedItems)?savedItems.map(normalizeItem).filter(Boolean):[];
+  const byName=new Map();
+  existing.forEach(item=>{const k=item.name.toLowerCase();if(!byName.has(k))byName.set(k,[]);byName.get(k).push(item);});
+  const seeded=names.map((name,index)=>{
+    const normalized=cleanName(name),queue=byName.get(normalized.toLowerCase()),match=queue?.shift();
+    if(match)return match;
+    return normalizeItem({id:`${key}-seed-${index+1}`,name:normalized,status,addedAt:"2026-01-01T00:00:00.000Z"});
+  });
+  const seedNames=new Set(names.map(name=>cleanName(name).toLowerCase()));
+  const extras=existing.filter(item=>!seedNames.has(item.name.toLowerCase()));
+  return [...seeded,...extras];
+}
+function applyAmirAvatarPosterFix(items){
+  const animated=items[36],liveAction=items[57];
+  if(animated){animated.name="Avatar: The Last Airbender";animated.poster="https://m.media-amazon.com/images/M/MV5BMDMwMThjYWYtY2Q2OS00OGM2LTlkODQtNDJlZTZmMjAyYmFhXkEyXkFqcGc@._V1_QL75_UY562_CR1,0,380,562_.jpg";animated.imdbID="tt0417299";}
+  if(liveAction){liveAction.name="Avatar: The Last Airbender";liveAction.poster="https://m.media-amazon.com/images/M/MV5BY2Y5OTM0MDAtOWZkNS00MWIyLWIxMzItYzY3ODljMTY3ODNlXkEyXkFqcGc@._V1_QL75_UY562_CR35,0,380,562_.jpg";liveAction.imdbID="tt9018736";}
+  return items;
+}
+
+function loadData(savedOverride=null){
   try{
-    const saved=JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if(!saved)return cloneDefault();
+    const saved=savedOverride;
+    if(!saved){const fresh=cloneDefault();fresh.amirWatched=applyAmirAvatarPosterFix(fresh.amirWatched);return fresh;}
 
     const series=Array.isArray(saved.series)?saved.series.map(normalizeItem).filter(Boolean):[];
     const seriesById=new Map(series.map(s=>[s.id,s]));
@@ -186,8 +250,9 @@ function loadData(){
     });
 
     const customLists=Array.isArray(saved.customLists)?saved.customLists.map(list=>({id:String(list.id||uid()),name:cleanName(list.name),type:list.type==="movie"?"movie":"series",items:Array.isArray(list.items)?list.items.map(normalizeItem).filter(Boolean):[]})).filter(list=>list.name):[{id:"legacy-series",name:"My Series",type:"series",items:series.map(item=>({...item}))}];
-    const amirWatched=Array.isArray(saved.amirWatched)?saved.amirWatched.map(normalizeItem).filter(Boolean):[];
-    const amirWant=Array.isArray(saved.amirWant)?saved.amirWant.map(normalizeItem).filter(Boolean):[];
+    const migratedAmirWatched=(Array.isArray(saved.amirWatched)?saved.amirWatched:[]).map(item=>item&&String(item.name||"").trim().toLowerCase()==="dr house"?{...item,name:"House"}:item);
+    const amirWatched=applyAmirAvatarPosterFix(mergeAmirSeed(AMIR_WATCHED_SEED,"Watched",migratedAmirWatched,"amirWatched"));
+    const amirWant=mergeAmirSeed(AMIR_WANT_SEED,"Planned",saved.amirWant,"amirWant");
     const overviewItems=Array.isArray(saved.overviewItems)?saved.overviewItems.map(entry=>{const item=normalizeItem(entry);if(item)item.mediaType=entry.mediaType==="movie"?"movie":"series";return item;}).filter(Boolean):[];
     const topList=[];
     (Array.isArray(saved.topList)?saved.topList:[]).forEach(entry=>{
@@ -205,27 +270,121 @@ function loadData(){
         ||(entryName?overviewItems.find(item=>item.name.toLowerCase()===String(entryName).toLowerCase()&&(item.mediaType===oldMediaType||!oldItem)):null);
       if(match&&!topList.some(f=>f.itemId===match.id))topList.push({id:String(entry?.id||uid()),source:"overview",listId:"",itemId:match.id,addedAt:entry?.addedAt||oldItem?.addedAt||new Date().toISOString()});
     });
-    return{series,watchlist,topList,amirWatched,amirWant,customLists,overviewItems,telegramUrl:"https://t.me/silvertv24"};
+    return{series,watchlist,topList,amirWatched,amirWant,customLists,overviewItems,telegramUrl:"https://t.me/silvertv24_bot"};
   }catch(error){
     console.error("Could not load saved data:",error);
     return cloneDefault();
   }
 }
 
-function save(){
-  try{
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
-    return true;
-  }catch(error){
-    console.error("Could not save data:",error);
-    toast("Could not save data. Check browser storage.");
-    return false;
-  }
+let cloudUserId=null;
+let cloudSaveQueue=Promise.resolve();
+let cloudDataLoaded=false;
+let recentBaseline=null;
+let recentBaselineUserId=null;
+let recentCloudEntries=[];
+function recentCollect(snapshot){
+  const rows=[];
+  const add=(items,section,type="series")=>(Array.isArray(items)?items:[]).forEach(item=>{if(item&&item.id&&cleanName(item.name||item.title))rows.push({event_key:String(item.id),title:cleanName(item.name||item.title),year:String(item.year||""),section,type:item.mediaType==="movie"||type==="movie"?"movie":"series",created_at:item.addedAt||new Date().toISOString()});});
+  add(snapshot.series,"My List");add(snapshot.watchlist,"Watchlist");add(snapshot.amirWatched,"Series I've Watched");add(snapshot.amirWant,"Watchlist");add(snapshot.overviewItems,"Overview");(Array.isArray(snapshot.customLists)?snapshot.customLists:[]).forEach(list=>add(list?.items,list?.name||"My List",list?.type||"series"));
+  const byId=new Map((snapshot.overviewItems||[]).map(item=>[String(item.id),item]));
+  (Array.isArray(snapshot.topList)?snapshot.topList:[]).forEach(fav=>{const item=byId.get(String(fav.itemId));if(item&&fav.id)rows.push({event_key:String(fav.id),title:cleanName(item.name),year:String(item.year||""),section:"Favorites",type:item.mediaType==="movie"?"movie":"series",created_at:fav.addedAt||item.addedAt||new Date().toISOString()});});
+  return rows;
 }
+async function loadRecentlyAdded(){
+  const client=window.silverTvSupabase;if(!client||!cloudUserId)return;
+  const {data,error}=await client.from("silver_tv_recently_added").select("event_key,title,year,section,media_type,created_at").eq("user_id",cloudUserId).order("created_at",{ascending:false}).limit(7);
+  if(error){console.error("Recently Added fetch error:",error);return;}
+  recentCloudEntries=data||[];renderRecentlyAddedPanel();
+}
+function renderRecentlyAddedPanel(){
+  const el=document.getElementById("recent");if(!el)return;
+  el.innerHTML=recentCloudEntries.length?recentCloudEntries.map(item=>`<div class="recent-item"><span>${escapeHTML(item.title)} <small class="muted">· ${escapeHTML(item.section)} · ${item.media_type==="movie"?"Movie":"Series"}</small></span><span class="muted">${escapeHTML(item.year||"")}</span></div>`).join(""):'<div class="empty">No recent additions yet.</div>';
+}
+async function clearRecentlyAdded(){
+  if(!cloudUserId)return toast("Please sign in first.");
+  const client=window.silverTvSupabase;if(!client)return toast("Supabase failed to load.");
+  const {error}=await client.from("silver_tv_recently_added").delete().eq("user_id",cloudUserId);
+  if(error){console.error("Recently Added clear error:",error);toast("Could not clear Recently Added.");return;}
+  recentCloudEntries=[];renderRecentlyAddedPanel();toast("Recently Added cleared.");
+}
+function requireLogin(){
+  if(cloudUserId)return true;
+  toast("Please sign in to add or edit items.");
+  window.dispatchEvent(new CustomEvent("silverTvRequireLogin"));
+  return false;
+}
+function save(){
+  if(!requireLogin()){data=cloneDefault();render();return false;}
+  const snapshot=JSON.stringify(data);
+  const saveUserId=cloudUserId;
+  cloudSaveQueue=cloudSaveQueue.then(async()=>{
+    const client=window.silverTvSupabase;
+    if(!client||!saveUserId)throw new Error("Sign in to save your lists.");
+    const nextData=JSON.parse(snapshot);
+    const {error}=await client.from("silver_tv_user_data").upsert({user_id:saveUserId,data:nextData,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+    if(error)throw error;
+    // Only compare against the baseline for the same signed-in user.
+    const baseline=recentBaselineUserId===saveUserId&&recentBaseline?recentBaseline:nextData;
+    const oldKeys=new Set(recentCollect(baseline).map(row=>row.event_key));
+    const added=recentCollect(nextData).filter(row=>!oldKeys.has(row.event_key));
+    if(added.length){
+      const payload=added.map(row=>({user_id:saveUserId,event_key:row.event_key,title:row.title,year:row.year,section:row.section,media_type:row.type,created_at:row.created_at}));
+      const {error:recentError}=await client.from("silver_tv_recently_added").upsert(payload,{onConflict:"user_id,event_key",ignoreDuplicates:true});
+      if(recentError){
+        // Keep the old baseline so a later save retries the failed event insert.
+        console.error("Recently Added insert error:",recentError);
+        if(cloudUserId===saveUserId)toast("Your list saved, but Recently Added could not be saved. Try again shortly.");
+        if(cloudUserId===saveUserId)loadRecentlyAdded().catch(console.error);
+        return;
+      }
+    }
+    recentBaseline=nextData;
+    recentBaselineUserId=saveUserId;
+    if(cloudUserId===saveUserId)loadRecentlyAdded().catch(console.error);
+  }).catch(error=>{console.error("Supabase save failed:",error);toast("Could not save to your account. Please try again.");});
+  return true;
+}
+async function loadCloudUserData(session){
+  const user=session?.user;
+  cloudUserId=user?.id||null;
+  cloudDataLoaded=false;
+  if(!user){data=cloneDefault();recentBaseline=null;recentBaselineUserId=null;recentCloudEntries=[];renderRecentlyAddedPanel();render();return;}
+  const client=window.silverTvSupabase;
+  if(!client){toast("Supabase failed to load. Please refresh.");return;}
+  try{
+    const {data:record,error}=await client.from("silver_tv_user_data").select("data").eq("user_id",user.id).maybeSingle();
+    if(error)throw error;
+    data=loadData(record?.data||null);
+    recentBaseline=JSON.parse(JSON.stringify(data));
+    recentBaselineUserId=user.id;
+    cloudDataLoaded=true;
+    if(!record?.data)save();
+    await loadRecentlyAdded();
+    render();
+  }catch(error){console.error("Supabase load failed:",error);data=cloneDefault();render();toast("Could not load your account lists from Supabase.");}
+}
+window.addEventListener("silverTvAuthChange",event=>{loadCloudUserData(event.detail?.session);});
+window.addEventListener("silverTvRequireLogin",()=>window.silverTvOpenLogin?.());
 
 function cleanRating(value){return value===""?"":String(value);}
 function escapeHTML(v){
   return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function showPremiumModal(message="You've reached the current plan limit."){
+  const wrap=document.getElementById("premiumModal");
+  const detail=document.getElementById("premiumModalMessage");
+  if(!wrap)return toast(message);
+  if(detail)detail.textContent=message;
+  wrap.classList.add("open");
+  wrap.setAttribute("aria-hidden","false");
+}
+function closePremiumModal(){
+  const wrap=document.getElementById("premiumModal");
+  if(!wrap)return;
+  wrap.classList.remove("open");
+  wrap.setAttribute("aria-hidden","true");
 }
 
 function toast(message){
@@ -327,7 +486,7 @@ function render(){
   safeRender("Posters",hydratePosters);
   const setCount=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
   setCount("seriesCount",(data.series||[]).length+" series");
-  setCount("watchCount",(data.watchlist||[]).length+" series");
+  setCount("watchCount",(data.watchlist||[]).length+" items");
   setCount("topCount",(data.topList||[]).length+" items");
   setCount("amirWatchedCount",(data.amirWatched||[]).length+" series");
   setCount("amirWantCount",(data.amirWant||[]).length+" series");
@@ -465,32 +624,8 @@ function renderSelectors(){renderFavoritePicker();}
 function renderDashboardLists(){
   const safeArray=value=>Array.isArray(value)?value:[];
   const setPanel=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html;};
-  const recentEntries=[];
-  const addRecent=(items,section,defaultType="series")=>{
-    safeArray(items).forEach(raw=>{
-      if(!raw||typeof raw!=="object")return;
-      const name=cleanName(raw.name||raw.title);
-      if(!name)return;
-      recentEntries.push({name,year:raw.year??"",addedAt:raw.addedAt||"",_recentSection:section,_recentType:raw.mediaType==="movie"||defaultType==="movie"?"movie":"series"});
-    });
-  };
-
-  // Recently Added: every collection that supports adding titles.
-  try{
-    addRecent(data.series,"My List");
-    addRecent(data.watchlist,"Watchlist");
-    addRecent(data.amirWatched,"Series I've Watched");
-    addRecent(data.amirWant,"Watchlist");
-    safeArray(data.customLists).forEach(list=>{if(list&&typeof list==="object")addRecent(list.items,list.name||"My List",list.type||"series");});
-    addRecent(data.overviewItems,"Overview");
-    safeArray(data.topList).forEach(favorite=>{
-      const item=resolveFavorite(favorite);
-      if(item)recentEntries.push({name:item.name,year:item.year||"",addedAt:favorite?.addedAt||item.addedAt||"",_recentSection:"Favorites",_recentType:item.mediaType||"series"});
-    });
-    const timestamp=item=>{const t=Date.parse(item.addedAt||"");return Number.isFinite(t)?t:0;};
-    const recent=recentEntries.sort((a,b)=>timestamp(b)-timestamp(a)).slice(0,7);
-    setPanel("recent",recent.length?recent.map(item=>`<div class="recent-item"><span>${escapeHTML(item.name)} <small class="muted">· ${escapeHTML(item._recentSection)} · ${item._recentType==="movie"?"Movie":"Series"}</small></span><span class="muted">${escapeHTML(item.year||"")}</span></div>`).join(""):'<div class="empty">No titles added yet. Add titles to any list or to Overview.</div>');
-  }catch(error){console.error("Dashboard Recently Added error:",error);setPanel("recent",'<div class="empty">Recently Added could not be loaded.</div>');}
+  // Recently Added is fetched from the per-user Supabase event table.
+  renderRecentlyAddedPanel();
 
   // Top Rated: only rated items stored in Overview.
   try{
@@ -721,7 +856,9 @@ function bulkAdd(){
   const episodesWatched=document.getElementById("bulkEpisodesWatched").value.trim();
   const episodeMinutes=document.getElementById("bulkEpisodeMinutes").value.trim();
 
+  if(bulkTarget==="watchlist")return showPremiumModal("Bulk adding to Watchlist is available with Premium.");
   if(!names.length)return toast("Enter at least one series name.");
+  if(names.length>20)return showPremiumModal("Bulk requests are limited to 20 items. Upgrade to Premium for higher limits.");
   if(!isValidReleaseYear(year))return toast("Enter a valid year or series range (e.g. 2019–2023).");
   if(rating!==""&&(!Number.isFinite(+rating)||+rating<0||+rating>10))return toast("Rating must be between 0 and 10.");
   if(bulkTarget==="amirWatched"&&episodesWatched==="")return toast("Enter the number of episodes watched.");
@@ -816,12 +953,31 @@ function handlePrivateAction(key,action,id){
 
 /* Home page recommendations use the app's existing OMDb API configuration. */
 let homeLoaded=false;
+const homeExpanded={series:false,movies:false};
+function renderHomeTitles(type,items){
+  const host=document.getElementById(type==="series"?"homeTopSeries":"homeTopMovies");
+  const toggle=document.getElementById(type==="series"?"homeSeriesToggle":"homeMoviesToggle");
+  if(!host)return;
+  const expanded=homeExpanded[type];
+  host.innerHTML=items.length?items.slice(0,expanded?18:6).map(homeCard).join(""):`<div class="empty">${type==="series"?"Series":"Movie"} recommendations are unavailable.</div>`;
+  if(toggle){toggle.hidden=items.length<=6;toggle.textContent=expanded?"Show less":"See more";toggle.setAttribute("aria-expanded",String(expanded));}
+}
+function toggleHomeMore(type){
+  if(type!=="series"&&type!=="movies")return;
+  homeExpanded[type]=!homeExpanded[type];
+  renderHomeTitles(type,type==="series"?homeSeriesCache:homeMoviesCache);
+}
+let homeSeriesCache=[],homeMoviesCache=[];
 let homeLoadingPromise=null;
-const HOME_SERIES=["Better Call Saul","Chernobyl","Game of Thrones","The Wire","The Sopranos","Dark"];
-const HOME_MOVIES=["The Shawshank Redemption","The Godfather","The Dark Knight","Pulp Fiction","Forrest Gump","Inception"];
+const HOME_SERIES=["Better Call Saul","Chernobyl","Game of Thrones","The Wire","The Sopranos","Dark","The Office","Stranger Things","Sherlock","The Boys","Succession","Peaky Blinders","Fargo","True Detective","Severance","Mr. Robot","Narcos","Band of Brothers"];
+const HOME_MOVIES=["The Shawshank Redemption","The Godfather","The Dark Knight","Pulp Fiction","Forrest Gump","Inception","The Godfather Part II","12 Angry Men","Schindler's List","The Lord of the Rings: The Return of the King","Fight Club","The Lord of the Rings: The Fellowship of the Ring","Interstellar","Parasite","The Green Mile","Goodfellas","Seven Samurai","City of God"];
 async function fetchHomeTitle(title,type){
-  const response=await omdbFetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&t=${encodeURIComponent(title)}&type=${type}&plot=short`);
-  const item=await response.json();if(item.Response!=="True")throw new Error(item.Error||"Title unavailable");return item;
+  const url=`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&t=${encodeURIComponent(title)}&type=${type}&plot=short`;
+  const item=await fetchOmdbJsonCached(url,14*24*60*60*1000);
+  if(item.Response!=="True")throw new Error(item.Error||"Title unavailable");
+  const poster=item.Poster&&item.Poster!=="N/A"?item.Poster:"";
+  if(poster){posterCache[posterKey(item.Title||title)]=poster;savePosterCache();}
+  return item;
 }
 function homeCard(item){
   const poster=item.Poster&&item.Poster!=="N/A"?escapeHTML(item.Poster):"";
@@ -851,14 +1007,15 @@ async function loadHomePage(force=false){
       ]);
       const series=seriesResults.filter(x=>x.status==="fulfilled").map(x=>x.value);
       const movies=movieResults.filter(x=>x.status==="fulfilled").map(x=>x.value);
-      const heroPoster=breakingBad.Poster&&breakingBad.Poster!=="N/A"?breakingBad.Poster:"";
+      const heroPoster="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQMpWDVEMFNoZ34a9In2rVarfBTzwgyOAgLrH-jlvzYBA&s=10";
       featured.style.backgroundImage=heroPoster?`url("${heroPoster.replace(/["\\]/g,"")}")`:"none";
       const breakingBadImdb=breakingBad.imdbID&&/^tt\d+$/.test(breakingBad.imdbID)?`https://www.imdb.com/title/${encodeURIComponent(breakingBad.imdbID)}/`:"https://www.imdb.com/title/tt0903747/";
-      featured.querySelector(".home-feature-copy").innerHTML=`<span class="home-eyebrow">FEATURED SERIES</span><h2><a class="home-feature-imdb-link" href="${breakingBadImdb}" target="_blank" rel="noopener noreferrer" aria-label="Open Breaking Bad on IMDb">${escapeHTML(breakingBad.Title||"Breaking Bad")} ↗</a></h2><p>${escapeHTML(breakingBad.Plot&&breakingBad.Plot!=="N/A"?breakingBad.Plot:"A chemistry teacher turns to making methamphetamine after a life-changing diagnosis.")}</p><div class="home-feature-meta"><span>★ ${escapeHTML(breakingBad.imdbRating&&breakingBad.imdbRating!=="N/A"?breakingBad.imdbRating:"—")}/10</span><span>${escapeHTML(breakingBad.Year||"")}</span><span>${escapeHTML(breakingBad.Genre||"")}</span></div>`;
+      featured.querySelector(".home-feature-copy").innerHTML=`<span class="home-eyebrow">FEATURED SERIES</span><h2><a class="home-feature-imdb-link" href="${breakingBadImdb}" target="_blank" rel="noopener noreferrer" aria-label="Open Breaking Bad on IMDb">${escapeHTML(breakingBad.Title||"Breaking Bad")} ↗</a></h2><p>${escapeHTML(breakingBad.Plot&&breakingBad.Plot!=="N/A"?breakingBad.Plot:"A chemistry teacher turns to making methamphetamine after a life-changing diagnosis.")}</p><div class="home-feature-meta"><span>★ ${escapeHTML(breakingBad.imdbRating&&breakingBad.imdbRating!=="N/A"?breakingBad.imdbRating:"—")}</span><span>${escapeHTML(breakingBad.Year||"")}</span><span>${escapeHTML(breakingBad.Genre||"")}</span></div>`;
       const byRating=(a,b)=>(Number(b.imdbRating)||0)-(Number(a.imdbRating)||0);
       series.sort(byRating);movies.sort(byRating);
-      seriesHost.innerHTML=series.length?series.map(homeCard).join(""):'<div class="empty">Series recommendations are unavailable.</div>';
-      moviesHost.innerHTML=movies.length?movies.map(homeCard).join(""):'<div class="empty">Movie recommendations are unavailable.</div>';
+      homeSeriesCache=series;homeMoviesCache=movies;
+      homeExpanded.series=false;homeExpanded.movies=false;
+      renderHomeTitles("series",series);renderHomeTitles("movies",movies);
       homeLoaded=true;
     }catch(error){
       console.error("Home recommendations could not be loaded:",error);
@@ -871,11 +1028,13 @@ async function loadHomePage(force=false){
   return homeLoadingPromise;
 }
 
+document.addEventListener("click",event=>{const toggle=event.target.closest("[data-home-toggle]");if(toggle)toggleHomeMore(toggle.dataset.homeToggle);});
+
 /* Franchise cards use real poster artwork from OMDb and open an in-page movie gallery. */
 const FRANCHISES={
-  marvel:{title:"MARVEL",subtitle:"Popular Marvel movies",background:"Avengers: Endgame",movies:["Avengers: Endgame","Iron Man","Spider-Man: No Way Home","Black Panther","Guardians of the Galaxy"]},
-  dc:{title:"DC",subtitle:"Popular DC movies",background:"The Dark Knight",movies:["The Dark Knight","The Batman","Joker","Man of Steel","Wonder Woman"]},
-  starwars:{title:"STAR WARS",subtitle:"Popular Star Wars movies",background:"Star Wars: Episode IV - A New Hope",movies:["Star Wars: Episode IV - A New Hope","Star Wars: Episode V - The Empire Strikes Back","Star Wars: Episode VI - Return of the Jedi","Rogue One: A Star Wars Story","Star Wars: The Force Awakens"]}
+  marvel:{title:"MARVEL",subtitle:"Popular Marvel movies",background:"Avengers: Endgame",movies:["Avengers: Endgame","Iron Man","Spider-Man: No Way Home","Black Panther","Guardians of the Galaxy","The Avengers","Avengers: Infinity War","Captain America: The Winter Soldier","Thor: Ragnarok","Doctor Strange","Captain America: Civil War","Spider-Man: Homecoming"]},
+  dc:{title:"DC",subtitle:"Popular DC movies",background:"The Dark Knight",movies:["The Dark Knight","The Batman","Joker","Man of Steel","Wonder Woman","Batman Begins","The Dark Knight Rises","Aquaman","Shazam!","Birds of Prey","Batman v Superman: Dawn of Justice","The Suicide Squad"]},
+  starwars:{title:"STAR WARS",subtitle:"Popular Star Wars movies",background:"Star Wars: Episode IV - A New Hope",movies:["Star Wars: Episode IV - A New Hope","Star Wars: Episode V - The Empire Strikes Back","Star Wars: Episode VI - Return of the Jedi","Rogue One: A Star Wars Story","Star Wars: The Force Awakens","Star Wars: Episode I - The Phantom Menace","Star Wars: Episode II - Attack of the Clones","Star Wars: Episode III - Revenge of the Sith","Star Wars: The Last Jedi","Star Wars: The Rise of Skywalker","Solo: A Star Wars Story","Star Wars: The Clone Wars"]}
 };
 const franchiseCache=new Map();
 async function fetchFranchiseMovie(title){
@@ -927,11 +1086,13 @@ document.getElementById("franchiseModal").addEventListener("click",event=>{if(ev
 
 /* Path-based navigation: every main section has a clean URL ending in /. */
 const PAGE_ROUTES={
-  home:"home",dashboard:"dashboard",overview:"overview",series:"my-list",
+  home:"home",profile:"profile",setting:"setting",whereToWatch:"where-to-watch",dashboard:"dashboard",overview:"overview",series:"my-list",
   watchlist:"watchlist",top:"favorites",amirWatched:"series-ive-watched",
-  amirWant:"amirs-watchlist",telegram:"telegram",omdbSettings:"omdb-settings",deleteData:"delete-data"
+  amirWant:"amirs-watchlist",support:"support",omdbSettings:"omdb-settings",termsConditions:"terms-and-conditions",faq:"faq"
 };
 const ROUTE_PAGES=Object.fromEntries(Object.entries(PAGE_ROUTES).map(([page,slug])=>[slug,page]));
+// Legacy /telegram URLs now resolve to Support; the canonical route is /support/.
+ROUTE_PAGES.telegram="support";
 function slugifyRoute(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"list";}
 function routeForPage(pageId){
   if(pageId==="customListDetail"){
@@ -941,10 +1102,15 @@ function routeForPage(pageId){
   return `/${PAGE_ROUTES[pageId]||"home"}/`;
 }
 function showPage(pageId,title,options={}){
-  document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===pageId||(pageId==="customListDetail"&&b.dataset.page==="series")));
+  document.querySelectorAll(".nav button[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===pageId||(pageId==="customListDetail"&&b.dataset.page==="series")));
+  document.getElementById("profileNavItem")?.classList.toggle("active",pageId==="profile");
   document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
   const page=document.getElementById(pageId);if(page)page.classList.add("active");
-  document.getElementById("pageTitle").textContent=title||({home:"Home",dashboard:"Dashboard",series:"My List",customListDetail:"My List",watchlist:"Watchlist",top:"Favorites",overview:"OVERVIEW",amirWatched:"Series I've Watched",amirWant:"Watchlist",telegram:"Telegram Channel",deleteData:"Delete Data",omdbSettings:"OMDb API Settings"})[pageId]||"My List";
+  // Reset scroll position whenever navigating between pages so settings subpages open at the top.
+  window.scrollTo({top:0,left:0,behavior:"instant"});
+  document.documentElement.scrollTop=0;document.body.scrollTop=0;
+  const main=document.querySelector(".main");if(main)main.scrollTop=0;
+  document.getElementById("pageTitle").textContent=title||({home:"Home",profile:"Profile",whereToWatch:"Where To Watch",dashboard:"Dashboard",series:"My List",customListDetail:"My List",watchlist:"Watchlist",top:"Favorites",overview:"OVERVIEW",amirWatched:"Series I've Watched",amirWant:"Watchlist",support:"Support",omdbSettings:"OMDb API Settings",termsConditions:"Terms & Conditions",faq:"FAQ",setting:"Setting"})[pageId]||"My List";
   if(!options.fromRoute){const next=routeForPage(pageId);if(location.pathname!==next)history.pushState({pageId},"",next);}
   closeSidebar();
   if(pageId==="home")loadHomePage();
@@ -962,7 +1128,22 @@ function renderRouteFromLocation(){
   history.replaceState({pageId:"home"},"", "/home/");
   showPage("home",undefined,{fromRoute:true});
 }
-document.querySelectorAll(".nav button").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));
+document.querySelectorAll(".nav button[data-page]").forEach(btn=>btn.addEventListener("click",()=>showPage(btn.dataset.page)));
+document.querySelectorAll("[data-settings-target]").forEach(btn=>btn.addEventListener("click",()=>{
+  const target=btn.dataset.settingsTarget;
+  if(target==="appearance"){
+    const choices=document.getElementById("appearanceChoices");
+    if(choices){const open=choices.hidden;choices.hidden=!open;btn.setAttribute("aria-expanded",String(open));}
+    return;
+  }
+  if(target==="profile"&&typeof window.showSilverTvAccountPanel==="function"){window.showSilverTvAccountPanel();return;}
+  showPage(target);
+}));
+document.querySelectorAll(".nav-group-toggle").forEach(toggle=>toggle.addEventListener("click",()=>{
+  const group=toggle.closest(".nav-group");
+  const collapsed=group.classList.toggle("collapsed");
+  toggle.setAttribute("aria-expanded",String(!collapsed));
+}));
 window.addEventListener("popstate",renderRouteFromLocation);
 /* Resolve the requested URL on first load, including direct visits and refreshes. */
 renderRouteFromLocation();
@@ -983,13 +1164,16 @@ document.getElementById("menuBtn").onclick=()=>{
 document.getElementById("overlay").onclick=closeSidebar;
 
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){closeModal();closeBulk();closeWatchAddModal();closeFranchiseModal();closeSidebar();document.getElementById("customItemModal").classList.remove("open");document.getElementById("customBulkModal").classList.remove("open");}
+  if(e.key==="Escape"){closePremiumModal();closeModal();closeBulk();closeWatchAddModal();closeFranchiseModal();closeSidebar();document.getElementById("customItemModal").classList.remove("open");document.getElementById("customBulkModal").classList.remove("open");}
 });
 
 document.getElementById("addOne").onclick=()=>openAdd("series");
 document.getElementById("watchAdd").onclick=()=>openWatchAddModal();
+document.getElementById("premiumModalClose")?.addEventListener("click",closePremiumModal);
+document.getElementById("premiumModalDismiss")?.addEventListener("click",closePremiumModal);
+document.getElementById("premiumModal")?.addEventListener("click",event=>{if(event.target.id==="premiumModal")closePremiumModal();});
 document.getElementById("bulkOpen").onclick=()=>openBulk("series");
-document.getElementById("watchBulkOpen").onclick=()=>openBulk("watchlist");
+document.getElementById("watchBulkOpen").onclick=()=>showPremiumModal("Bulk adding to Watchlist is a Premium feature.");
 function requestPrivateAccess(key,callback){
   if(privateEditUnlocked[key]){callback();return;}
   const entered=prompt("Enter the private edit password:");
@@ -1005,6 +1189,7 @@ document.getElementById("amirWantBulkOpen").onclick=()=>requestPrivateAccess("am
 document.getElementById("cancelModal").onclick=closeModal;
 document.getElementById("cancelBulk").onclick=closeBulk;
 document.getElementById("saveItem").onclick=saveItem;
+const clearRecentBtn=document.getElementById("clearRecentlyAdded");if(clearRecentBtn)clearRecentBtn.onclick=clearRecentlyAdded;
 document.getElementById("bulkSave").onclick=bulkAdd;
 
 /* Search, filter and sort controls */
@@ -1065,7 +1250,7 @@ document.getElementById("favoriteItemSave").onclick=()=>{
   const rawPosition=document.getElementById("favoriteItemPosition").value.trim();
   if(rawPosition!==""&&(!Number.isInteger(+rawPosition)||+rawPosition<1))return toast("Position must be a positive whole number.");
   if(editingFavoriteId){const index=data.topList.findIndex(f=>f.id===editingFavoriteId);if(index<0)return closeFavoriteItemModal();const [fav]=data.topList.splice(index,1);insertAt(data.topList,fav,rawPosition);}
-  else{if(!favoriteSelectedKey)return toast("Search and select one title first.");const [source,,itemId]=favoriteSelectedKey.split("|");if(favoriteExists("overview","",itemId))return toast("This title is already in Favorites.");const item=source==="overview"?data.overviewItems.find(x=>x.id===itemId):null;if(!item)return toast("The selected title could not be found in Overview.");const fav={id:uid(),source:"overview",listId:"",itemId,addedAt:new Date().toISOString()};insertAt(data.topList,fav,rawPosition);}
+  else{if(!favoriteSelectedKey)return toast("Search and select one title first.");if(data.topList.length>=50)return showPremiumModal("Favorites is limited to 50 items on your current plan.");const [source,,itemId]=favoriteSelectedKey.split("|");if(favoriteExists("overview","",itemId))return toast("This title is already in Favorites.");const item=source==="overview"?data.overviewItems.find(x=>x.id===itemId):null;if(!item)return toast("The selected title could not be found in Overview.");const fav={id:uid(),source:"overview",listId:"",itemId,addedAt:new Date().toISOString()};insertAt(data.topList,fav,rawPosition);}
   if(!save())return;render();closeFavoriteItemModal();toast(editingFavoriteId?"Favorite position updated.":"Added to Favorites.");editingFavoriteId="";favoriteSelectedKey="";
 };
 
@@ -1088,7 +1273,7 @@ function exportTXT(){
   data.amirWatched.forEach((item,i)=>lines.push(["AMIR_WATCHED",item.id,encodeURIComponent(item.name),item.year,item.status,item.rating,i+1,item.episodesWatched??"",item.episodeMinutes??""].join("\t")));
   data.amirWant.forEach((item,i)=>lines.push(["AMIR_WANT",item.id,encodeURIComponent(item.name),item.year,item.status,item.rating,i+1].join("\t")));
 
-  lines.push("TELEGRAM\t"+encodeURIComponent("https://t.me/silvertv24"));
+  lines.push("TELEGRAM\t"+encodeURIComponent("https://t.me/silvertv24_bot"));
 
   const blob=new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"});
   const url=URL.createObjectURL(blob);
@@ -1099,142 +1284,6 @@ function exportTXT(){
   setTimeout(()=>URL.revokeObjectURL(url),1000);
   toast("TXT file exported.");
 }
-
-/* TXT Import: supports old and new Watchlist formats. */
-function importTXT(text){
-  const lines=text.split(/\r?\n/);
-  const series=[];
-  const watch=[];
-  const top=[];
-  const amirWatched=[];
-  const amirWant=[];
-  const usedSeriesIds=new Set();
-  const usedWatchIds=new Set();
-  const usedWatchNames=new Set();
-
-  for(const line of lines){
-    const p=line.split("\t");
-
-    if(p[0]==="SERIES"&&p.length>=3){
-      let name="";
-      try{name=decodeURIComponent(p[2]||"");}catch{name=p[2]||"";}
-      name=cleanName(name);
-      if(!name)continue;
-      let id=p[1]||uid();
-      if(usedSeriesIds.has(id))id=uid();
-      usedSeriesIds.add(id);
-      series.push({
-        id,name,year:p[3]||"",
-        status:["Planned","Watching","Watched","Stop Watching"].includes(p[4])?p[4]:"Planned",
-        rating:p[5]||"",
-        addedAt:new Date().toISOString()
-      });
-    }
-
-    if(p[0]==="WATCH"){
-      if(p.length>=3&&p[2]){
-        let name="";
-        try{name=decodeURIComponent(p[2]);}catch{name=p[2];}
-        name=cleanName(name);
-        if(!name)continue;
-        const key=name.toLowerCase();
-        if(usedWatchNames.has(key))continue;
-        usedWatchNames.add(key);
-        let id=p[1]||uid();
-        if(usedWatchIds.has(id))id=uid();
-        usedWatchIds.add(id);
-        watch.push({
-          id,name,year:p[3]||"",
-          status:["Planned","Watching","Watched","Stop Watching"].includes(p[4])?p[4]:"Planned",
-          rating:p[5]||"",
-          addedAt:new Date().toISOString()
-        });
-      }else{
-        watch.push({legacyId:p[1]||""});
-      }
-    }
-
-    if(p[0]==="TOP")top.push(p[1]||"");
-    if((p[0]==="AMIR_WATCHED"||p[0]==="AMIR_WANT")&&p.length>=3){let name="";try{name=decodeURIComponent(p[2]||"");}catch{name=p[2]||"";}name=cleanName(name);if(!name)continue;const item=normalizeItem({id:p[1]||uid(),name,year:p[3]||"",status:p[4],rating:p[5]||"",episodesWatched:p[7]||"",episodeMinutes:p[8]||""});if(item)(p[0]==="AMIR_WATCHED"?amirWatched:amirWant).push(item);}
-  }
-
-  if(!series.length&&!watch.length&&!top.length&&!amirWatched.length&&!amirWant.length)return toast("No valid list data found in this TXT file.");
-  if(!confirm("Import this file? Existing data will be replaced."))return;
-
-  const seriesIds=new Set(series.map(s=>s.id));
-  const seriesMap=new Map(series.map(s=>[s.id,s]));
-  const finalWatch=[...watch.filter(x=>!x.legacyId)];
-
-  watch.forEach(entry=>{
-    if(!entry.legacyId)return;
-    const original=seriesMap.get(entry.legacyId);
-    if(!original)return;
-    const key=original.name.toLowerCase();
-    if(usedWatchNames.has(key))return;
-    usedWatchNames.add(key);
-    finalWatch.push({...original,id:uid()});
-  });
-
-  data={
-    series,
-    watchlist:finalWatch,
-    topList:[...new Set(top)].filter(id=>seriesIds.has(id)).map(itemId=>({id:uid(),source:"series",listId:"",itemId})),
-    amirWatched,amirWant,customLists:data.customLists||[],overviewItems:data.overviewItems||[],
-    telegramUrl:"https://t.me/silvertv24"
-  };
-
-  Object.keys(editModes).forEach(key=>editModes[key]=false);
-  Object.keys(privateEditUnlocked).forEach(key=>privateEditUnlocked[key]=false);
-  document.getElementById("sortSelect").value="manual";
-  document.getElementById("watchSortSelect").value="manual";
-  document.getElementById("seriesSearch").value="";
-  document.getElementById("watchSearch").value="";
-  document.getElementById("statusFilter").value="all";
-  document.getElementById("watchStatusFilter").value="all";
-
-  if(!save())return;
-  render();
-  toast("Data imported successfully.");
-}
-
-
-
-/* Delete regular app data while keeping Amir's two protected collections. */
-document.getElementById("resetBtn").onclick=()=>{
-  const firstConfirm=confirm("Delete your regular lists and OVERVIEW data? Amir's watched series and Amir's watchlist will be kept.");
-  if(!firstConfirm)return;
-
-  const secondConfirm=confirm("Final confirmation: delete all other data? Amir's two collections will NOT be deleted.");
-  if(!secondConfirm)return;
-
-  // Keep independent copies so resetting the rest of the app cannot erase these lists.
-  const protectedAmirWatched=Array.isArray(data.amirWatched)?data.amirWatched.map(item=>({...item})):[];
-  const protectedAmirWant=Array.isArray(data.amirWant)?data.amirWant.map(item=>({...item})):[];
-  data=cloneDefault();
-  data.amirWatched=protectedAmirWatched;
-  data.amirWant=protectedAmirWant;
-  // Remove any personal override; the built-in default API key remains available.
-  omdbPersonalKey="";omdbDefaultKeyIndex=0;omdbApiKey=DEFAULT_OMDB_API_KEY;
-  posterCache={};
-  posterRequests.clear();
-  try{localStorage.removeItem(OMDB_KEY_STORAGE);localStorage.removeItem(OMDB_ACTIVE_INDEX_STORAGE);localStorage.removeItem(POSTER_CACHE_STORAGE);}catch(error){console.warn("Could not clear OMDb local data:",error);}
-  if(omdbKeyInput){omdbKeyInput.value="";omdbKeyInput.disabled=true;omdbKeyInput.type="password";}
-  if(omdbStatus)omdbStatus.textContent="";
-  updateOmdbActiveStatus();
-  const revealButton=document.getElementById("omdbRevealBtn");if(revealButton)revealButton.textContent="Show";
-  Object.keys(editModes).forEach(key=>editModes[key]=false);
-  Object.keys(privateEditUnlocked).forEach(key=>privateEditUnlocked[key]=false);
-  document.getElementById("sortSelect").value="manual";
-  document.getElementById("watchSortSelect").value="manual";
-  document.getElementById("seriesSearch").value="";
-  document.getElementById("watchSearch").value="";
-  document.getElementById("statusFilter").value="all";
-  document.getElementById("watchStatusFilter").value="all";
-  if(!save())return;
-  render();
-  toast("Other data deleted. Amir's two collections were kept.");
-};
-
 
 /* Independent selection and bulk editing for all lists. */
 const selectedItems={series:new Set(),watchlist:new Set(),topList:new Set(),amirWatched:new Set(),amirWant:new Set()};
@@ -1292,32 +1341,10 @@ document.addEventListener("click",e=>{
   if(b.hasAttribute("data-apply-status"))applyBulk(key,"status",document.querySelector(`[data-bulk-status="${key}"]`).value);
 });
 
-/* Full backup: JSON preserves all lists and their order. */
-function fullBackupObject(){return{app:"SILVERTV24",version:7,exportedAt:new Date().toISOString(),series:data.series,watchlist:data.watchlist,topList:data.topList,amirWatched:data.amirWatched,amirWant:data.amirWant,customLists:data.customLists,overviewItems:data.overviewItems};}
+/* Shared download helper used by individual-list exports. */
 function downloadText(filename,text,mime="application/json;charset=utf-8"){
   const blob=new Blob([text],{type:mime});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
 }
-document.getElementById("fullBackupBtn").onclick=()=>{downloadText("SILVERTV24_Full_Backup.json",JSON.stringify(fullBackupObject(),null,2));toast("Complete backup downloaded.");};
-document.getElementById("fullImportBtn").onclick=()=>document.getElementById("fullBackupFile").click();
-document.getElementById("fullBackupFile").onchange=async e=>{
-  const file=e.target.files[0];if(!file)return;
-  try{
-    const raw=await file.text();
-    if(file.name.toLowerCase().endsWith(".txt")){importTXT(raw);}
-    else{
-      const parsed=JSON.parse(raw);if(!parsed||!Array.isArray(parsed.series)||!Array.isArray(parsed.watchlist)||!Array.isArray(parsed.topList))throw new Error("Invalid backup");
-      if(!confirm("Restore this complete backup? Your current lists and custom collections will be replaced."))return;
-      const series=parsed.series.map(normalizeItem).filter(Boolean);const ids=new Set(series.map(x=>x.id));
-      const watchlist=parsed.watchlist.map(normalizeItem).filter(Boolean);
-      const uniqueWatch=[];const names=new Set();watchlist.forEach(x=>{const k=x.name.toLowerCase();if(!names.has(k)){names.add(k);uniqueWatch.push(x);}});
-      const restoredCustomLists=Array.isArray(parsed.customLists)?parsed.customLists.map(list=>({id:String(list.id||uid()),name:cleanName(list.name),type:list.type==="movie"?"movie":"series",items:Array.isArray(list.items)?list.items.map(normalizeItem).filter(Boolean):[]})).filter(list=>list.name):data.customLists;
-      const restoredFavorites=parsed.topList.map(entry=>entry&&typeof entry==="object"?entry:{id:uid(),source:"series",listId:"",itemId:String(entry)}).filter(f=>f.source==="series"?ids.has(f.itemId):f.source==="custom"&&restoredCustomLists.some(list=>list.id===f.listId&&list.items.some(item=>item.id===f.itemId)));
-      data={series,watchlist:uniqueWatch,topList:restoredFavorites,amirWatched:Array.isArray(parsed.amirWatched)?parsed.amirWatched.map(normalizeItem).filter(Boolean):[],amirWant:Array.isArray(parsed.amirWant)?parsed.amirWant.map(normalizeItem).filter(Boolean):[],customLists:restoredCustomLists,overviewItems:Array.isArray(parsed.overviewItems)?parsed.overviewItems.map(entry=>{const item=normalizeItem(entry);if(item)item.mediaType=entry.mediaType==="movie"?"movie":"series";return item;}).filter(Boolean):[],telegramUrl:"https://t.me/silvertv24"};
-      if(!save())return;Object.keys(selectedItems).forEach(k=>selectedItems[k].clear());render();toast("Complete backup restored.");
-    }
-  }catch(err){console.error(err);toast("Invalid or unreadable backup file.");}
-  finally{e.target.value="";}
-};
 
 /* Per-list backup, clipboard copy and native share. */
 function listExportData(key){
@@ -1391,8 +1418,7 @@ async function searchWatchOmdb(query){
   const token=++watchOmdbRequestToken;
   host.innerHTML='<div class="muted" style="font-size:12px;padding:8px">Searching OMDb database…</div>';
   try{
-    const response=await omdbFetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(query)}`);
-    const result=await response.json();
+    const result=await fetchOmdbJsonCached(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(query)}`,2*60*1000);
     if(token!==watchOmdbRequestToken)return;
     if(result.Response!=="True"||!Array.isArray(result.Search)){host.innerHTML='<div class="empty">No matching titles found.</div>';return;}
     host.innerHTML=result.Search.slice(0,8).map(item=>`<button type="button" class="watch-omdb-result" data-watch-omdb-id="${escapeHTML(item.imdbID)}"><img src="${item.Poster&&item.Poster!=="N/A"?escapeHTML(item.Poster):""}" alt="" onerror="this.style.visibility='hidden'"><span>${escapeHTML(item.Title)}<small>${escapeHTML(item.Year||"Year unknown")} · ${escapeHTML(item.Type||"title")}</small></span></button>`).join("");
@@ -1408,8 +1434,7 @@ async function selectWatchOmdbResult(imdbID,button){
   const preview=document.getElementById("watchSelectedPreview");
   preview.hidden=false;document.getElementById("watchSelectedName").textContent="Loading title details…";document.getElementById("watchSelectedYear").textContent="";
   try{
-    const response=await omdbFetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(imdbID)}&plot=short`);
-    const item=await response.json();
+    const item=await fetchOmdbJsonCached(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(imdbID)}&plot=short`,14*24*60*60*1000);
     if(token!==watchOmdbRequestToken)return;
     if(item.Response!=="True")throw new Error(item.Error||"Title details unavailable");
     selectedWatchOmdbItem=item;
@@ -1431,12 +1456,13 @@ document.getElementById("saveWatchAdd").onclick=()=>{
   if(!name)return toast("Enter a title first.");
   if(manualYear&&(!Number.isInteger(+manualYear)||+manualYear<1888||+manualYear>2100))return toast("Enter a valid release year between 1888 and 2100.");
   if(isDuplicate(data.watchlist,name))return toast("This title is already in your Watchlist.");
+  if(data.watchlist.length>=80)return showPremiumModal("Watchlist is limited to 80 items on your current plan.");
   if(rating!==""&&(!Number.isFinite(+rating)||+rating<0||+rating>10))return toast("Rating must be between 0 and 10.");
   if(position!==""&&(!Number.isInteger(+position)||+position<1))return toast("Position must be a positive whole number.");
   const previousData=JSON.parse(JSON.stringify(data));
   const poster=item?.Poster&&item.Poster!=="N/A"?item.Poster:"";
   const newItem=makeItem(name,{year,status:"Planned",rating,imdbID:item?.imdbID||"",poster});
-  if(poster){posterCache[posterKey(name)]=poster;try{localStorage.setItem(POSTER_CACHE_STORAGE,JSON.stringify(posterCache));}catch{}}
+  if(poster){posterCache[posterKey(name)]=poster;savePosterCache();}
   insertAt(data.watchlist,newItem,position);
   document.getElementById("watchSortSelect").value="manual";
   if(!save()){data=previousData;return;}
@@ -1514,6 +1540,7 @@ function hydrateCustomPosters(list){if(!omdbApiKey)return;list.items.forEach(ite
 function createCustomList(){
   const name=cleanName(document.getElementById("newCustomListName").value);const type=document.getElementById("newCustomListType").value;
   if(!name)return toast("Enter a name for your list.");
+  if(data.customLists.length>=4)return showPremiumModal("You can create up to 4 lists on your current plan.");
   if(data.customLists.some(x=>x.name.toLowerCase()===name.toLowerCase()))return toast("A list with this name already exists.");
   const list={id:uid(),name,type:type==="movie"?"movie":"series",items:[]};data.customLists.push(list);
   if(!save())return;document.getElementById("newCustomListName").value="";renderCustomLists();openCustomList(list.id);toast("List created.");
@@ -1571,6 +1598,9 @@ document.getElementById("saveCustomBulk").onclick=()=>{
   const status=document.getElementById("customBulkAddStatus").value;
   const rating=document.getElementById("customBulkAddRating").value.trim();
   if(!names.length)return toast("Enter at least one title.");
+  if(names.length>20)return showPremiumModal("Bulk requests are limited to 20 items. Upgrade to Premium for higher limits.");
+  const availableSlots=120-list.items.length;
+  if(names.filter(name=>!list.items.some(x=>x.name.toLowerCase()===name.toLowerCase())).length>availableSlots)return showPremiumModal("Each list is limited to 120 items on your current plan.");
   if(year&&(!Number.isInteger(+year)||+year<1900||+year>2100))return toast("Enter a valid release year (1900–2100).");
   if(rating!==""&&(!Number.isFinite(+rating)||+rating<0||+rating>10))return toast("Rating must be between 0 and 10.");
   let added=0;names.forEach(name=>{if(!list.items.some(x=>x.name.toLowerCase()===name.toLowerCase())){list.items.push(makeItem(name,{year,status,rating}));added++;}});
@@ -1614,8 +1644,7 @@ async function searchOmdbSuggestions(query){
   results.innerHTML='<div class="muted" style="font-size:12px;padding:8px">Searching database…</div>';
   try{
     const type=list.type==="movie"?"movie":"series";
-    const response=await omdbFetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(query)}&type=${type}`);
-    const dataResult=await response.json();
+    const dataResult=await fetchOmdbJsonCached(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(query)}&type=${type}`,2*60*1000);
     if(dataResult.Response!=="True"||!Array.isArray(dataResult.Search)){results.innerHTML='<div class="empty">No matching titles found.</div>';return;}
     results.innerHTML=dataResult.Search.slice(0,8).map(item=>`<button type="button" class="omdb-result" data-omdb-id="${escapeHTML(item.imdbID)}"><img src="${item.Poster&&item.Poster!=="N/A"?escapeHTML(item.Poster):""}" onerror="this.style.visibility='hidden'" alt=""><span>${escapeHTML(item.Title)}<small>${escapeHTML(item.Year||"Year unknown")}</small></span></button>`).join("");
     results.querySelectorAll("[data-omdb-id]").forEach(button=>button.onclick=()=>selectOmdbResult(button.dataset.omdbId));
@@ -1626,7 +1655,7 @@ async function selectOmdbResult(imdbID){
   const results=document.getElementById("omdbSearchResults");
   const button=results.querySelector(`[data-omdb-id="${CSS.escape(imdbID)}"]`);if(button)button.style.borderColor="var(--accent)";
   try{
-    const response=await omdbFetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(imdbID)}&plot=short`);const item=await response.json();
+    const item=await fetchOmdbJsonCached(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(imdbID)}&plot=short`,14*24*60*60*1000);
     if(item.Response!=="True")return toast("Could not load the selected title.");
     selectedOmdbItem=item;document.getElementById("customSelectedTitle").value=item.Title||"";document.getElementById("customSelectedYear").value=item.Year||"";
   }catch(error){toast("Could not load the selected title.");}
@@ -1637,6 +1666,7 @@ document.getElementById("saveCustomItem").onclick=()=>{
   const year=customManualMode?document.getElementById("customSelectedYear").value.trim():(selectedOmdbItem?.Year||"");
   const rating=document.getElementById("customSelectedRating").value.trim();
   if(!name)return toast(customManualMode?"Enter a title first.":"Search and select a title from the database first.");
+  if(!editingCustomItemId&&list.items.length>=120)return showPremiumModal("Each list is limited to 120 items on your current plan.");
   if(!isValidReleaseYear(year))return toast("Enter a valid year or series range (e.g. 2019–2023).");
   const position=document.getElementById("customSelectedPosition").value.trim();
   if(rating!==""&&(!Number.isFinite(+rating)||+rating<0||+rating>10))return toast("Rating must be between 0 and 10.");
@@ -1745,7 +1775,7 @@ async function openOverviewDetails(itemId,source="overview"){
     let url;
     if(item.imdbID){url=`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(item.imdbID)}&plot=full`;}
     else{url=`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&t=${encodeURIComponent(item.name)}&type=${item.mediaType==="movie"?"movie":"series"}&plot=full`;}
-    const response=await omdbFetch(url);const result=await response.json();
+    const result=await fetchOmdbJsonCached(url,12*60*60*1000);
     if(!modal.classList.contains("open"))return;
     if(result.Response!=="True")throw new Error(result.Error||"Title details were not found.");
     if(!item.imdbID&&result.imdbID){item.imdbID=result.imdbID;if(!item.poster&&result.Poster&&result.Poster!=="N/A")item.poster=result.Poster;if(!item.year&&result.Year)item.year=result.Year;save();}
@@ -1785,8 +1815,7 @@ async function searchOverviewOmdb(query){
   host.innerHTML='<div class="muted" style="font-size:12px;padding:8px">Searching OMDb…</div>';
   try{
     const type=overviewTypeFilter==="all"?"":`&type=${overviewTypeFilter}`;
-    const response=await omdbFetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(query)}${type}`);
-    const result=await response.json();if(token!==overviewRequestToken)return;
+    const result=await fetchOmdbJsonCached(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&s=${encodeURIComponent(query)}${type}`,2*60*1000);if(token!==overviewRequestToken)return;
     if(result.Response!=="True"||!Array.isArray(result.Search)){host.innerHTML='<div class="empty">No matching titles found.</div>';return;}
     host.innerHTML=result.Search.slice(0,10).map(item=>`<button type="button" class="watch-omdb-result" data-overview-imdb="${escapeHTML(item.imdbID)}"><img src="${item.Poster&&item.Poster!=="N/A"?escapeHTML(item.Poster):""}" alt="" onerror="this.style.visibility='hidden'"><span>${escapeHTML(item.Title)}<small>${escapeHTML(item.Year||"Year unknown")} · ${item.Type==="movie"?"Movie":"Series"}</small></span></button>`).join("");
     host.querySelectorAll("[data-overview-imdb]").forEach(button=>button.onclick=()=>selectOverviewOmdb(button.dataset.overviewImdb));
@@ -1796,7 +1825,7 @@ async function selectOverviewOmdb(imdbID){
   if(!omdbApiKey)return toast("Add your OMDb API key first.");
   const token=++overviewRequestToken;
   try{
-    const response=await omdbFetch(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(imdbID)}&plot=short`);const item=await response.json();
+    const item=await fetchOmdbJsonCached(`https://www.omdbapi.com/?apikey=${encodeURIComponent(omdbApiKey)}&i=${encodeURIComponent(imdbID)}&plot=short`,14*24*60*60*1000);
     if(token!==overviewRequestToken)return;
     if(item.Response!=="True")return toast("Could not load the selected title details.");
     selectedOverviewOmdbItem=item;
@@ -1812,6 +1841,7 @@ document.getElementById("overviewSave").onclick=()=>{
   const itemData=selectedOverviewOmdbItem;if(!itemData)return toast("Search and select a title from OMDb first.");
   const name=cleanName(itemData.Title);const position=document.getElementById("overviewPosition").value.trim();const ratingValue=document.getElementById("overviewSelectedRating").value.trim();
   if(!name)return toast("Select a valid title first.");
+  if(!editingOverviewId&&data.overviewItems.length>=500)return showPremiumModal("Overview is limited to 500 items on your current plan.");
   if(ratingValue!==""&&(!Number.isFinite(Number(ratingValue))||Number(ratingValue)<0||Number(ratingValue)>10))return toast("Rating must be between 0 and 10.");
   if(position!==""&&(!Number.isInteger(+position)||+position<1))return toast("Position must be a positive whole number.");
   if(data.overviewItems.some(x=>x.name.toLowerCase()===name.toLowerCase()&&x.id!==editingOverviewId))return toast("This title is already in Overview.");
@@ -1862,19 +1892,60 @@ document.getElementById("overviewApplyStatus").onclick=()=>{
   data.overviewItems.forEach(item=>{if(overviewSelectedIds.has(item.id))item.status=status;});overviewSelectedIds.clear();document.getElementById("overviewBulkStatus").value="";if(save())renderOverview();
 };
 
+/* Independent manual health checks for the 10 built-in OMDb keys.
+   Intentionally bypasses omdbFetch/key rotation and runs only on button click. */
+const omdbKeysTestBtn=document.getElementById("omdbKeysTestBtn");
+const omdbKeyTestSummary=document.getElementById("omdbKeyTestSummary");
+if(omdbKeysTestBtn){
+  omdbKeysTestBtn.onclick=async()=>{
+    omdbKeysTestBtn.disabled=true;
+    omdbKeysTestBtn.textContent="Testing…";
+    omdbKeyTestSummary.textContent="Testing each key independently. This does not change the active OMDb key.";
+    let passed=0,failed=0;
+    const setKeyTestState=(index,state,message)=>{
+      const row=document.querySelector(`[data-key-test="${index}"]`);
+      if(!row)return;
+      const number=row.querySelector(".omdb-key-test-number")?.textContent||String(index+1);
+      row.className=`omdb-key-test-row ${state}`;
+      row.title=`API Key #${number}: ${message}`;
+      row.setAttribute("aria-label",row.title);
+    };
+    for(let i=0;i<DEFAULT_OMDB_API_KEYS.length;i++){
+      setKeyTestState(i,"testing","Testing…");
+      try{
+        const testUrl=new URL("https://www.omdbapi.com/");
+        testUrl.searchParams.set("apikey",DEFAULT_OMDB_API_KEYS[i]);
+        testUrl.searchParams.set("s","Batman");
+        const testResponse=await fetch(testUrl.toString(),{method:"GET",cache:"no-store"});
+        const testData=await testResponse.json();
+        const keyValid=testResponse.ok && (testData.Response==="True" || !/invalid api key/i.test(testData.Error||""));
+        if(keyValid){passed++;setKeyTestState(i,"success","Working");}
+        else{failed++;setKeyTestState(i,"failed",testData.Error||`HTTP ${testResponse.status}`);}
+      }catch(error){
+        failed++;setKeyTestState(i,"failed","Network error");
+      }
+    }
+    omdbKeyTestSummary.textContent=`Test complete: ${passed} working, ${failed} failed.`;
+    omdbKeysTestBtn.disabled=false;
+    omdbKeysTestBtn.textContent="Start Test Again";
+  };
+}
+
+
 /* OMDb API key controls */
 const omdbKeyInput=document.getElementById("omdbApiKey");
 const omdbStatus=document.getElementById("omdbStatus");
 if(omdbKeyInput){try{omdbKeyInput.value=localStorage.getItem(OMDB_KEY_STORAGE)||"";}catch{omdbKeyInput.value="";}}
 updateOmdbActiveStatus();
-document.getElementById("omdbEditBtn").onclick=()=>{omdbKeyInput.disabled=false;omdbKeyInput.focus();omdbStatus.textContent="Enter or replace your API key, then save.";};
-document.getElementById("omdbRevealBtn").onclick=()=>{const visible=omdbKeyInput.type==="text";omdbKeyInput.type=visible?"password":"text";document.getElementById("omdbRevealBtn").textContent=visible?"Show":"Hide";};
+const omdbRevealBtn=document.getElementById("omdbRevealBtn");
+const setOmdbKeyVisibility=(visible)=>{omdbKeyInput.type=visible?"text":"password";omdbRevealBtn.innerHTML=visible?'<i class="fa-regular fa-eye-slash" aria-hidden="true"></i>':'<i class="fa-regular fa-eye" aria-hidden="true"></i>';omdbRevealBtn.setAttribute("aria-label",visible?"Hide API key":"Show API key");omdbRevealBtn.setAttribute("title",visible?"Hide API key":"Show API key");omdbRevealBtn.setAttribute("aria-pressed",String(visible));};
+omdbRevealBtn.onclick=()=>setOmdbKeyVisibility(omdbKeyInput.type!=="text");
 document.getElementById("omdbSaveBtn").onclick=()=>{
   const key=omdbKeyInput.value.trim();
   if(!key)return toast("Enter an OMDb API key first.");
   omdbPersonalKey=key;omdbApiKey=key;
   try{localStorage.setItem(OMDB_KEY_STORAGE,key);}catch{return toast("Could not save the API key in this browser.");}
-  omdbKeyInput.disabled=true;omdbKeyInput.type="password";document.getElementById("omdbRevealBtn").textContent="Show";
+  setOmdbKeyVisibility(false);
   updateOmdbActiveStatus();
   omdbStatus.textContent="Your personal API key is active. Automatic default-key switching is paused while it is in use.";
   toast("OMDb API key saved.");
@@ -1882,6 +1953,20 @@ document.getElementById("omdbSaveBtn").onclick=()=>{
   posterCache={};try{localStorage.removeItem(POSTER_CACHE_STORAGE);}catch{}
   render();
   setTimeout(()=>{omdbStatus.textContent="Personal API lookup is enabled. Results are cached in this browser.";},1200);
+};
+document.getElementById("omdbDeleteKeyBtn").onclick=()=>{
+  if(!omdbPersonalKey)return toast("No personal API key is saved. The default API is already in use.");
+  if(!confirm("Delete your personal OMDb API key and switch back to the site's default API?"))return;
+  try{localStorage.removeItem(OMDB_KEY_STORAGE);}catch{return toast("Could not remove the saved API key.");}
+  omdbPersonalKey="";
+  omdbDefaultKeyIndex=Math.max(0,Math.min(DEFAULT_OMDB_API_KEYS.length-1,Number(localStorage.getItem(OMDB_ACTIVE_INDEX_STORAGE)||0)||0));
+  omdbApiKey=DEFAULT_OMDB_API_KEYS[omdbDefaultKeyIndex];
+  omdbKeyInput.value="";setOmdbKeyVisibility(false);
+  updateOmdbActiveStatus();
+  omdbStatus.textContent="Personal API key deleted. The site's default API key is active again.";
+  posterCache={};try{localStorage.removeItem(POSTER_CACHE_STORAGE);}catch{}
+  render();
+  toast("Personal OMDb key deleted. Using the default API.");
 };
 
 /* Persistent dark / light theme */
@@ -1909,6 +1994,17 @@ if(themeToggle){
     try{localStorage.setItem(THEME_STORAGE_KEY,nextTheme);}catch{}
   });
 }
+const appearanceChoices=document.getElementById("appearanceChoices");
+if(appearanceChoices){
+  appearanceChoices.querySelectorAll("[data-theme-choice]").forEach(choice=>choice.addEventListener("click",()=>{
+    const selectedTheme=choice.dataset.themeChoice;
+    if(selectedTheme!=="light"&&selectedTheme!=="dark")return;
+    applyTheme(selectedTheme);
+    try{localStorage.setItem(THEME_STORAGE_KEY,selectedTheme);}catch{}
+    appearanceChoices.querySelectorAll("[data-theme-choice]").forEach(button=>button.classList.toggle("selected",button===choice));
+  }));
+  appearanceChoices.querySelectorAll("[data-theme-choice]").forEach(button=>button.classList.toggle("selected",button.dataset.themeChoice===savedTheme));
+}
 
-/* Initial load */
+/* Initial state is rendered after Supabase authentication resolves. */
 render();

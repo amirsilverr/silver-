@@ -17,6 +17,7 @@
 <meta name="twitter:image" content="https://user55191.na.imgto.link/public/20261112/af46ebb8909a3ce346703d9f-1000013733.avif">
 <link rel="icon" type="image/avif" href="https://user55191.na.imgto.link/public/20261112/af46ebb8909a3ce346703d9f-1000013733.avif">
 <link rel="stylesheet" href="/style.css">
+<script src="https://kit.fontawesome.com/e4020adc2b.js" crossorigin="anonymous"></script>
 
 
 </head>
@@ -26,21 +27,38 @@
 
 <aside class="sidebar" id="sidebar">
   <div class="brand">SILVER<span>TV24</span></div>
-  <div class="version">SERIES MANAGER · VERSION 5.9</div>
-  <div class="nav-label">MAIN MENU</div>
+  <div class="version">SERIES MANAGER · VERSION 1.5</div>
   <nav class="nav">
-    <button class="active" data-page="home">⌂ Home</button>
-    <button data-page="dashboard">◫ Dashboard</button>
-    <button data-page="overview">▦ OVERVIEW</button>
-    <button data-page="series">▤ My List</button>
-    <button data-page="watchlist">◷ Watchlist</button>
-    <button data-page="top">★ Favorites</button>
-    <div class="nav-label">AMIR'S SERIES</div>
-    <button data-page="amirWatched">✓ Series I've Watched</button>
-    <button data-page="amirWant">＋ Watchlist</button>
-    <button data-page="telegram">➤ Telegram Channel</button>
-    <button data-page="omdbSettings">▣ OMDb API Settings</button>
-    <button data-page="deleteData">⌫ Delete Data</button>
+    <button class="active" data-page="home"><span class="nav-icon"><i class="fa-solid fa-house" aria-hidden="true"></i></span><span>Home</span></button>
+    <button type="button" id="profileNavItem"><span class="nav-icon"><i class="fa-solid fa-user" aria-hidden="true"></i></span><span>Profile</span></button>
+    <button type="button" data-page="whereToWatch"><span class="nav-icon"><i class="fa-solid fa-tv" aria-hidden="true"></i></span><span>Where To Watch</span></button>
+    <button type="button" id="settingNavItem" data-page="setting"><span class="nav-icon"><i class="fa-solid fa-gear" aria-hidden="true"></i></span><span>Setting</span></button>
+    <section class="nav-group">
+      <button class="nav-label" type="button" aria-expanded="true"><span class="nav-chevron" aria-hidden="true"></span><span>MAIN MENU</span></button>
+      <div class="nav-group-items">
+        <button data-page="dashboard"><span class="nav-icon"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i></span><span>Dashboard</span></button>
+        <button data-page="overview"><span class="nav-icon"><i class="fa-solid fa-table-cells-large" aria-hidden="true"></i></span><span>OVERVIEW</span></button>
+        <button data-page="series"><span class="nav-icon"><i class="fa-solid fa-list" aria-hidden="true"></i></span><span>My List</span></button>
+        <button data-page="watchlist"><span class="nav-icon"><i class="fa-solid fa-clock" aria-hidden="true"></i></span><span>Watchlist</span></button>
+        <button data-page="top"><span class="nav-icon"><i class="fa-solid fa-star" aria-hidden="true"></i></span><span>Favorites</span></button>
+      </div>
+    </section>
+    <section class="nav-group">
+      <button class="nav-label" type="button" aria-expanded="true"><span class="nav-chevron" aria-hidden="true"></span><span>AMIR's SERIES</span></button>
+      <div class="nav-group-items">
+        <button data-page="amirWatched"><span class="nav-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><span>Series I've Watched</span></button>
+        <button data-page="amirWant"><span class="nav-icon"><i class="fa-solid fa-bookmark" aria-hidden="true"></i></span><span>Amir's Watchlist</span></button>
+      </div>
+    </section>
+    <section class="nav-group">
+      <button class="nav-label" type="button" aria-expanded="true"><span class="nav-chevron" aria-hidden="true"></span><span>HELP &amp; SUPPORT</span></button>
+      <div class="nav-group-items">
+        <button data-page="support"><span class="nav-icon"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i></span><span>Support</span></button>
+        
+        <button data-page="termsConditions"><span class="nav-icon"><i class="fa-solid fa-list" aria-hidden="true"></i></span><span>Terms &amp; Conditions</span></button>
+        <button data-page="faq"><span class="nav-icon"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></span><span>FAQ</span></button>
+      </div>
+    </section>
   </nav>
   <div class="sidebar-footer">CREATED BY AMIR SILVER</div>
 </aside>
@@ -52,9 +70,26 @@
     <button class="menu-btn" id="menuBtn">☰</button>
     <div><h1 id="pageTitle">Home</h1><p>Discover movies, series and cinematic universes</p></div>
   </div>
-  <button class="theme-toggle" id="themeToggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode is on" title="Switch to light mode">
+  <div class="topbar-actions">
+    <button class="theme-toggle" id="themeToggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode is on" title="Switch to light mode">
     <span class="theme-switch-thumb" id="themeSwitchThumb">🌙</span>
-  </button>
+    </button>
+    <div class="account-menu-wrap" id="accountMenuWrap">
+      <button class="account-btn" id="accountBtn" type="button" aria-haspopup="menu" aria-expanded="false"><img id="accountAvatarImage" alt="" hidden><span class="account-avatar-fallback" id="accountAvatarFallback" aria-hidden="true">♙</span><span id="accountBtnLabel">Sign In</span></button>
+      <div class="account-menu" id="accountMenu" role="menu" aria-label="Account menu" hidden>
+        <button type="button" class="account-menu-item" role="menuitem" data-account-action="profile"><span class="account-menu-icon"><i class="fa-solid fa-user-gear" aria-hidden="true"></i></span><span>Profile</span><span class="account-menu-arrow"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span></button>
+        <div class="account-menu-divider" role="separator"></div>
+        <button type="button" class="account-menu-item" role="menuitem" data-account-page="dashboard"><span class="account-menu-icon"><i class="fa-solid fa-gauge-high" aria-hidden="true"></i></span><span>Dashboard</span></button>
+        <button type="button" class="account-menu-item" role="menuitem" data-account-page="overview"><span class="account-menu-icon"><i class="fa-solid fa-chart-pie" aria-hidden="true"></i></span><span>Overview</span></button>
+        <button type="button" class="account-menu-item" role="menuitem" data-account-page="series"><span class="account-menu-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span><span>Lists</span></button>
+        <button type="button" class="account-menu-item" role="menuitem" data-account-page="watchlist"><span class="account-menu-icon"><i class="fa-regular fa-clock" aria-hidden="true"></i></span><span>Watchlist</span></button>
+        <button type="button" class="account-menu-item" role="menuitem" data-account-page="top"><span class="account-menu-icon"><i class="fa-solid fa-star" aria-hidden="true"></i></span><span>Favorites</span></button>
+        <div class="account-menu-divider" role="separator"></div>
+        <button type="button" class="account-menu-item" role="menuitem" data-account-page="setting"><span class="account-menu-icon"><i class="fa-solid fa-sliders" aria-hidden="true"></i></span><span>Settings</span></button>
+        <button type="button" class="account-menu-item account-menu-signout" role="menuitem" data-account-action="signout"><span class="account-menu-icon"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i></span><span>Sign Out</span></button>
+      </div>
+    </div>
+  </div>
 </header>
 
 <section class="page active" id="home">
@@ -69,8 +104,8 @@
     <a href="#homeFranchise" data-home-anchor="homeFranchise">Franchise</a>
   </nav>
   <div class="home-feature" id="homeFeatured"><div class="home-feature-copy"><span class="home-eyebrow">EDITOR'S PICK</span><h2>Breaking Bad</h2><p>Loading series details…</p></div></div>
-  <section class="home-section" id="homeSeries"><div class="panel-head"><div><h2>Top Series</h2><p class="muted">Six highly rated series</p></div></div><div class="home-title-grid" id="homeTopSeries"><div class="empty">Loading series…</div></div></section>
-  <section class="home-section" id="homeMovies"><div class="panel-head"><div><h2>Top Movies</h2><p class="muted">Six must-watch movies</p></div></div><div class="home-title-grid" id="homeTopMovies"><div class="empty">Loading movies…</div></div></section>
+  <section class="home-section" id="homeSeries"><div class="panel-head"><div><h2>Top Series</h2><p class="muted">Six highly rated series</p></div><button type="button" class="btn home-more-btn" id="homeSeriesToggle" data-home-toggle="series" hidden>See more</button></div><div class="home-title-grid" id="homeTopSeries"><div class="empty">Loading series…</div></div></section>
+  <section class="home-section" id="homeMovies"><div class="panel-head"><div><h2>Top Movies</h2><p class="muted">Six must-watch movies</p></div><button type="button" class="btn home-more-btn" id="homeMoviesToggle" data-home-toggle="movies" hidden>See more</button></div><div class="home-title-grid" id="homeTopMovies"><div class="empty">Loading movies…</div></div></section>
   <section class="home-section" id="homeFranchise">
     <div class="panel-head"><div><h2>Franchise</h2><p class="muted">Explore iconic cinematic universes</p></div></div>
     <div class="franchise-grid">
@@ -91,6 +126,107 @@
   </div>
 </div>
 
+<section class="page" id="profile">
+  <div class="profile-page-shell">
+    <div class="profile-page-card">
+      <div class="profile-page-card-head"><div><h3>Profile Settings</h3><p>Update your personal information and account preferences.</p></div><span class="profile-page-status" id="profilePageStatus">ACCOUNT</span></div>
+      <div class="account-management profile-page-management" id="accountManagement" hidden>
+        <div class="profile-heading"><div class="profile-avatar-wrap"><img id="profileAvatarPreview" alt="Profile photo" hidden><span id="profileAvatarFallback">♙</span></div><div><h3 class="profile-heading-title" id="profilePageName">Your account</h3><p class="profile-heading-sub" id="profilePageEmail">Account information</p></div></div>
+        <label class="avatar-upload-label" for="profileAvatarFile">Change profile photo</label><input id="profileAvatarFile" type="file" accept="image/png,image/jpeg" class="profile-file-input"><p class="profile-hint">PNG or JPG · maximum 3 MB</p>
+        <label for="profileName">Display name</label><input id="profileName" type="text" maxlength="40" placeholder="Your name"><button class="auth-submit profile-save-name" id="saveProfileName" type="button">Save Changes</button>
+        
+      </div>
+      <div class="profile-page-signedout" id="profilePageSignedOut" hidden><div class="profile-page-lock">♙</div><h3>Sign in to view your profile</h3><p>Your account details and profile settings are available after you sign in.</p><button class="auth-submit" id="profilePageLogin" type="button">Sign In</button></div>
+      <p class="auth-message profile-page-message" id="authMessage" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="setting">
+  <div class="settings-page-shell">
+    <section class="settings-group" aria-labelledby="settingsAccountTitle">
+      <div class="settings-group-card">
+        <h2 class="settings-group-title" id="settingsAccountTitle">ACCOUNT</h2>
+        <button class="settings-row" type="button" data-settings-target="profile">
+          <span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-user-pen"></i></span><span class="settings-row-label">Edit Profile</span><span class="settings-row-chevron" aria-hidden="true">›</span>
+        </button>
+        <button class="settings-row" type="button" id="openPasswordModal"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-lock"></i></span><span class="settings-row-label">Change Password</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="settingsLibraryTitle">
+      <div class="settings-group-card">
+        <h2 class="settings-group-title" id="settingsLibraryTitle">LIBRARY</h2>
+        <button class="settings-row" type="button" data-settings-target="dashboard"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-chart-pie"></i></span><span class="settings-row-label">Dashboard</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <button class="settings-row" type="button" data-settings-target="overview"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-table-cells-large"></i></span><span class="settings-row-label">Overview</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <button class="settings-row" type="button" data-settings-target="series"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-list"></i></span><span class="settings-row-label">My Lists</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <button class="settings-row" type="button" data-settings-target="watchlist"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-clock"></i></span><span class="settings-row-label">Watchlist</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <button class="settings-row" type="button" data-settings-target="top"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-star"></i></span><span class="settings-row-label">Favorites</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="settingsPreferencesTitle">
+      <div class="settings-group-card">
+        <h2 class="settings-group-title" id="settingsPreferencesTitle">PREFERENCES</h2>
+        <button class="settings-row" type="button" data-settings-target="appearance" aria-expanded="false" aria-controls="appearanceChoices"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-circle-half-stroke"></i></span><span class="settings-row-label">Appearance</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <div class="appearance-choices" id="appearanceChoices" hidden>
+          <button type="button" class="appearance-choice" data-theme-choice="light"><span aria-hidden="true">☀️</span><span>Light Mode</span></button>
+          <button type="button" class="appearance-choice" data-theme-choice="dark"><span aria-hidden="true">🌙</span><span>Dark Mode</span></button>
+        </div>
+        <button class="settings-row" type="button" data-settings-target="omdbSettings"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-key"></i></span><span class="settings-row-label">OMDb API</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+      </div>
+    </section>
+    <section class="settings-group settings-danger-group" aria-labelledby="settingsDangerTitle">
+      <div class="settings-group-card">
+        <h2 class="settings-group-title" id="settingsDangerTitle">DANGER ZONE</h2>
+        <button class="settings-row settings-danger-row settings-cache-row" type="button" id="clearCacheOpen"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-broom"></i></span><span class="settings-row-label">Clear Cache</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <button class="settings-row settings-danger-row" type="button" id="authLogout"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-right-from-bracket"></i></span><span class="settings-row-label">Sign Out</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <button class="settings-row settings-danger-row settings-delete-row" type="button" id="deleteAccount"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-trash-can"></i></span><span class="settings-row-label">Delete Account</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+      </div>
+    </section>
+    <section class="settings-group" aria-labelledby="settingsSupportTitle">
+      <div class="settings-group-card">
+        <h2 class="settings-group-title" id="settingsSupportTitle">SUPPORT</h2>
+        <button class="settings-row" type="button" data-settings-target="support"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-headset"></i></span><span class="settings-row-label">Support</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <button class="settings-row" type="button" data-settings-target="termsConditions"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-list"></i></span><span class="settings-row-label">Terms &amp; Conditions</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+        <button class="settings-row" type="button" data-settings-target="faq"><span class="settings-row-icon" aria-hidden="true"><i class="fa-solid fa-circle-question"></i></span><span class="settings-row-label">FAQ</span><span class="settings-row-chevron" aria-hidden="true">›</span></button>
+      </div>
+    </section>
+  </div>
+</section>
+
+
+<section class="page" id="whereToWatch">
+  <div class="where-watch-shell">
+    <header class="where-watch-intro">
+      <span class="where-watch-eyebrow">SILVERTV · پیشنهاد ما</span>
+      <h2>سایت‌های پیشنهادی</h2>
+      <p>مجموعه‌ای از بهترین سایت‌های تماشای فیلم و سریال با آرشیوی بسیار گسترده، دسترسی رایگان و محتوای بدون سانسور؛ دنیایی از فیلم‌ها و سریال‌های موردعلاقه‌تان را کشف کنید و از تماشای آن‌ها لذت ببرید.</p>
+    </header>
+    <div class="where-watch-list">
+      <article class="where-watch-card">
+        <div class="where-watch-card-main">
+          <span class="where-watch-number">01</span>
+          <div class="where-watch-copy"><h3>Donyaye Serial</h3><p>دنیای سریال</p></div>
+        </div>
+        <a class="where-watch-link" href="https://dls6.aparatchi-dlcenter.top/DonyayeSerial/10_thous.html" target="_blank" rel="noopener noreferrer">مشاهده سایت <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="where-watch-card">
+        <div class="where-watch-card-main">
+          <span class="where-watch-number">02</span>
+          <div class="where-watch-copy"><h3>Film2Media</h3><p>فیلم 2 مدیا</p></div>
+        </div>
+        <a class="where-watch-link" href="https://www.f2mw.top/" target="_blank" rel="noopener noreferrer">مشاهده سایت <span aria-hidden="true">↗</span></a>
+      </article>
+      <article class="where-watch-card">
+        <div class="where-watch-card-main">
+          <span class="where-watch-number">03</span>
+          <div class="where-watch-copy"><h3>Pure720M</h3><p>سایت Pure720M</p></div>
+        </div>
+        <a class="where-watch-link" href="http://pure720m.shop" target="_blank" rel="noopener noreferrer">مشاهده سایت <span aria-hidden="true">↗</span></a>
+      </article>
+    </div>
+  </div>
+</section>
+
 <section class="page" id="dashboard">
   <div class="dashboard-brand">
     <img class="dashboard-brand-logo" src="https://user55191.na.imgto.link/public/20261112/af46ebb8909a3ce346703d9f-1000013733.avif" alt="SILVER TV logo" loading="eager" referrerpolicy="no-referrer">
@@ -101,7 +237,7 @@
   </div>
   <div class="grid" id="stats"></div>
   <div class="two-col">
-    <div class="panel"><div class="panel-head"><h2>Recently Added</h2></div><div id="recent"></div></div>
+    <div class="panel"><div class="panel-head"><h2>Recently Added</h2><button class="btn small recent-clear" id="clearRecentlyAdded" type="button">Clear</button></div><div id="recent"></div></div>
     <div class="panel"><div class="panel-head"><h2>Top Rated</h2></div><div id="topRated"></div></div>
   </div>
 
@@ -247,10 +383,20 @@
         <div class="stat"><small>Time Spent</small><strong>2,196 <span class="amir-hours-unit">Hours</span></strong></div>
       </div>
     </div>
+    <div class="other-list-links" aria-label="Other List Links">
+      <div class="other-list-links-title">Other List Links</div>
+      <div class="other-list-links-icons">
+        <a class="other-list-link other-list-imdb" href="https://www.imdb.com/list/ls4158697211/?ref_=ext_shr_lnk" target="_blank" rel="noopener noreferrer" aria-label="IMDb list" title="IMDb"><img src="https://user67412.na.imgto.link/public/20261205/c7de75bbf6a8a8a63118d9e4-333226750-586967073354734-3998965891991179194-n.avif" alt="IMDb"></a>
+        <a class="other-list-link other-list-bingeboxd" href="https://bingeboxd.com/users/amir_silver?tab=Shows" target="_blank" rel="noopener noreferrer" aria-label="BingeBoxd shows" title="BingeBoxd"><img src="https://user67412.na.imgto.link/public/20261204/46c52729f6a099c4cc51efd8-741365757-17876182605618664-4524885776857550486-n.avif" alt="BingeBoxd"></a>
+        <a class="other-list-link other-list-seriesgraph" href="https://seriesgraph.com/show-lists/77469ef2-ac45-4522-ae9a-74b333d0ff17" target="_blank" rel="noopener noreferrer" aria-label="SeriesGraph list" title="SeriesGraph"><img src="https://user67412.na.imgto.link/public/20261204/7317b16f50bf4b48d35718a0-447543637-805721008204784-7518638937869614252-n.avif" alt="SeriesGraph"></a>
+        <a class="other-list-link other-list-filmzi" href="https://www.filmzi.com/db/user-list/158?utm_source=share&utm_medium=link&utm_campaign=list" target="_blank" rel="noopener noreferrer" aria-label="Filmzi list" title="Filmzi"><img src="https://user67412.na.imgto.link/public/20261204/bdafb9ce7d003953f9e5f3e4-527309129-17969802389920592-1540386638410826851-n.avif" alt="Filmzi"></a>
+      </div>
+    </div>
     <div class="toolbar">
       <input class="search" id="amirWatchedSearch" placeholder="Search watched series...">
       <select id="amirWatchedSortSelect" class="search"><option value="manual">Manual Order</option><option value="az">Name (A–Z)</option><option value="za">Name (Z–A)</option><option value="oldest">Release Year (Oldest First)</option><option value="newest">Release Year (Newest First)</option><option value="rating">Rating (Highest First)</option><option value="status">Watch Status</option></select>
     </div>
+    <div class="list-tools"><button class="btn small" data-copy="amirWatched">Copy List</button><button class="btn small" data-share="amirWatched">Share List</button></div>
     <div class="series-list" id="amirWatchedList"></div>
     <div hidden><select id="amirWatchedStatusFilter"><option value="all">All Status</option></select><button id="amirWatchedSortReset"></button><button id="amirWatchedAdd"></button><button id="amirWatchedBulkOpen"></button><button id="amirWatchedEditToggle"></button><p id="amirWatchedEditHint"></p><div id="amirWatchedHours"></div><div id="amirWatchedEpisodes"></div><div data-selection-tools="amirWatched"></div></div>
   </div>
@@ -263,18 +409,40 @@
       <input class="search" id="amirWantSearch" placeholder="Search series...">
       <select id="amirWantSortSelect" class="search"><option value="manual">Manual Order</option><option value="az">Name (A–Z)</option><option value="za">Name (Z–A)</option><option value="oldest">Release Year (Oldest First)</option><option value="newest">Release Year (Newest First)</option><option value="rating">Rating (Highest First)</option><option value="status">Watch Status</option></select>
     </div>
+    <div class="list-tools"><button class="btn small" data-copy="amirWant">Copy List</button><button class="btn small" data-share="amirWant">Share List</button></div>
     <div class="series-list" id="amirWantList"></div>
     <div hidden><select id="amirWantStatusFilter"><option value="all">All Status</option></select><button id="amirWantSortReset"></button><button id="amirWantAdd"></button><button id="amirWantBulkOpen"></button><button id="amirWantEditToggle"></button><p id="amirWantEditHint"></p><div data-selection-tools="amirWant"></div></div>
   </div>
 </section>
 
-<section class="page" id="telegram">
-  <div class="panel telegram-card">
-    <div class="telegram-icon">➤</div>
-    <h2>Telegram Channel</h2>
-    <p>Follow SILVERTV24 on Telegram for updates and more.</p>
-    <div style="font-size:17px;font-weight:700;margin-top:18px">@silvertv24</div>
-    <a class="telegram-link" href="https://t.me/silvertv24" target="_blank" rel="noopener noreferrer">Open Telegram Channel ↗</a>
+<section class="page" id="support">
+  <div class="support-hero">
+    <span class="support-hero-icon" aria-hidden="true">✦</span>
+    <p class="support-kicker">SILVERTV24 COMMUNITY</p>
+    <h2>Support & Contact</h2>
+    <p>Get help, contact our support team, submit a ticket, or share your suggestions using the links below.</p>
+  </div>
+  <div class="support-grid">
+    <article class="support-card support-telegram-channel">
+      <div class="support-card-icon support-app-logo"><img src="https://user55191.na.imgto.link/public/20261112/af46ebb8909a3ce346703d9f-1000013733.avif" alt="SILVER TV app logo" loading="lazy"></div>
+      <div class="support-card-copy"><span class="support-card-tag">OFFICIAL CHANNEL</span><h3>Telegram Channel</h3><p>Join the official SILVERTV24 Telegram channel for updates, announcements, and news.</p></div>
+      <a class="support-card-link" href="https://t.me/silvertv24" target="_blank" rel="noopener noreferrer">Join Telegram Channel <span aria-hidden="true">↗</span></a>
+    </article>
+    <article class="support-card support-discord">
+      <div class="support-card-icon" aria-hidden="true">🎮</div>
+      <div class="support-card-copy"><span class="support-card-tag">COMMUNITY & SUPPORT</span><h3>Discord Server</h3><p>Join our server to connect with the community and support team, or open a ticket to get help.</p></div>
+      <a class="support-card-link" href="https://discord.gg/WmnQkgKg2q" target="_blank" rel="noopener noreferrer">Join Discord <span aria-hidden="true">↗</span></a>
+    </article>
+    <article class="support-card support-telegram">
+      <div class="support-card-icon" aria-hidden="true">✈️</div>
+      <div class="support-card-copy"><span class="support-card-tag">TELEGRAM BOT</span><h3>Telegram Bot</h3><p>Message our Telegram bot to contact support and follow up on your requests.</p></div>
+      <a class="support-card-link" href="https://t.me/silvertv24_bot" target="_blank" rel="noopener noreferrer">Start Chat <span aria-hidden="true">↗</span></a>
+    </article>
+    <article class="support-card support-feedback">
+      <div class="support-card-icon" aria-hidden="true">💡</div>
+      <div class="support-card-copy"><span class="support-card-tag">FEEDBACK</span><h3>Feedback</h3><p>Share your ideas and suggestions to help us improve SILVERTV24.</p></div>
+      <a class="support-card-link" href="https://docs.google.com/forms/d/e/1FAIpQLScCku8V3sgtCsAsUVajjrq4tDQVfG6kxtPwIR4t6jevNEvJPw/viewform" target="_blank" rel="noopener noreferrer">Send Feedback <span aria-hidden="true">↗</span></a>
+    </article>
   </div>
 </section>
 
@@ -285,13 +453,31 @@
     <div class="field">
       <label for="omdbApiKey">API Key</label>
       <div class="api-key-row">
-        <input id="omdbApiKey" type="password" placeholder="Enter your own API key (optional)" autocomplete="off" disabled>
-        <button class="btn" id="omdbRevealBtn" type="button">Show</button>
-        <button class="btn" id="omdbEditBtn" type="button">Edit</button>
+        <div class="api-key-input-wrap"><input id="omdbApiKey" type="password" placeholder="Enter your own API key (optional)" autocomplete="off"><button class="api-key-eye" id="omdbRevealBtn" type="button" aria-label="Show API key" aria-pressed="false" title="Show API key"><i class="fa-regular fa-eye" aria-hidden="true"></i></button></div>
         <button class="btn primary" id="omdbSaveBtn" type="button">Save</button>
+        <button class="btn" id="omdbDeleteKeyBtn" type="button">Delete Key</button>
       </div>
       <div class="api-status" id="omdbStatus" aria-live="polite"></div>
       <div class="api-status" id="omdbActiveStatus" aria-live="polite">Active default API: #1</div>
+    </div>
+    <div class="omdb-key-tester">
+      <div class="omdb-key-tester-head">
+        <div><h3>Default API Key Health Check</h3><p class="api-help">Manually test each of the 10 built-in keys. This test uses its own requests and does not touch poster loading or the active key rotation.</p></div>
+        <button class="btn primary" id="omdbKeysTestBtn" type="button">Start Test</button>
+      </div>
+      <div class="omdb-key-test-grid" id="omdbKeyTestGrid" aria-live="polite">
+        <div class="omdb-key-test-row pending" data-key-test="0" title="API Key #1: Not tested" aria-label="API Key #1: Not tested"><span class="omdb-key-test-number">1</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="1" title="API Key #2: Not tested" aria-label="API Key #2: Not tested"><span class="omdb-key-test-number">2</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="2" title="API Key #3: Not tested" aria-label="API Key #3: Not tested"><span class="omdb-key-test-number">3</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="3" title="API Key #4: Not tested" aria-label="API Key #4: Not tested"><span class="omdb-key-test-number">4</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="4" title="API Key #5: Not tested" aria-label="API Key #5: Not tested"><span class="omdb-key-test-number">5</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="5" title="API Key #6: Not tested" aria-label="API Key #6: Not tested"><span class="omdb-key-test-number">6</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="6" title="API Key #7: Not tested" aria-label="API Key #7: Not tested"><span class="omdb-key-test-number">7</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="7" title="API Key #8: Not tested" aria-label="API Key #8: Not tested"><span class="omdb-key-test-number">8</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="8" title="API Key #9: Not tested" aria-label="API Key #9: Not tested"><span class="omdb-key-test-number">9</span></div>
+        <div class="omdb-key-test-row pending" data-key-test="9" title="API Key #10: Not tested" aria-label="API Key #10: Not tested"><span class="omdb-key-test-number">10</span></div>
+      </div>
+      <div class="api-status" id="omdbKeyTestSummary" aria-live="polite"></div>
     </div>
     <div class="backup-panel">
       <h3>How to get your free API key</h3>
@@ -308,15 +494,109 @@
   </div>
 </section>
 
-<section class="page" id="deleteData">
-  <div class="panel delete-card">
-    <div class="panel-head"><h2>Delete Data</h2></div>
-    <p class="muted" style="font-size:13px;line-height:1.7">Use this section to permanently delete the data saved by Series Manager in this browser.</p>
-    <div class="backup-panel"><h3>Complete Backup · All Lists</h3><p class="backup-note">Create or restore one backup containing your existing lists, custom movie and series collections, and their metadata.</p><div class="toolbar"><button class="btn primary" id="fullBackupBtn">Download Full Backup</button><button class="btn" id="fullImportBtn">Restore Full Backup</button><input type="file" id="fullBackupFile" accept=".json,.txt" hidden></div></div>
-    <div class="delete-warning"><strong>Warning:</strong> This action deletes your regular lists, favorites, custom lists and OVERVIEW data. Amir's watched series and Amir's watchlist are protected and will remain untouched. Create a complete backup first.</div>
-    <button class="btn danger" id="resetBtn">Delete All Data</button>
+
+<section class="page" id="termsConditions">
+  <div class="panel terms-panel" dir="rtl" lang="fa">
+    <div class="panel-head terms-panel-head"><h2 dir="ltr">Terms &amp; Conditions</h2><span class="badge">SILVER TV</span></div>
+    <div class="terms-content">
+      <h1>قوانین و شرایط استفاده از SILVER TV</h1>
+      <p class="terms-welcome">به SILVER TV خوش آمدید.</p>
+      <p>استفاده از وب‌سایت SILVER TV به معنای مطالعه و پذیرش قوانین و شرایط مندرج در این صفحه است. لطفاً پیش از استفاده از امکانات سایت، این قوانین را با دقت مطالعه کنید.</p>
+
+      <h3>۱. شرایط عمومی استفاده</h3>
+      <ul>
+        <li>کاربران موظف‌اند از امکانات سایت در چارچوب قوانین و مقررات استفاده کنند.</li>
+        <li>هرگونه استفاده غیرمجاز، سوءاستفاده از امکانات یا تلاش برای ایجاد اختلال در عملکرد سایت ممنوع است.</li>
+        <li>کاربران مسئول فعالیت‌ها و اقداماتی هستند که از طریق حساب کاربری یا اطلاعات شخصی خود انجام می‌دهند.</li>
+      </ul>
+
+      <h3>۲. اطلاعات و محتوای سایت</h3>
+      <ul>
+        <li>اطلاعات مربوط به فیلم‌ها و سریال‌ها، از جمله نام، پوستر، سال انتشار، امتیاز و توضیحات، ممکن است از منابع و پایگاه‌های اطلاعاتی خارجی دریافت شوند.</li>
+        <li>SILVER TV تضمینی در خصوص صحت، کامل بودن یا به‌روز بودن دائمی اطلاعات ارائه‌شده ندارد.</li>
+        <li>ممکن است برخی اطلاعات یا تصاویر به دلیل تغییر منابع خارجی در دسترس نباشند.</li>
+      </ul>
+
+      <h3>۳. خدمات و منابع شخص ثالث</h3>
+      <ul>
+        <li>بخشی از اطلاعات و امکانات سایت ممکن است از طریق سرویس‌های شخص ثالث مانند OMDb ارائه شوند.</li>
+        <li>عملکرد این سرویس‌ها تحت کنترل مستقیم SILVER TV نیست.</li>
+        <li>هرگونه تغییر، محدودیت یا اختلال در سرویس‌های خارجی ممکن است بر عملکرد برخی امکانات سایت تأثیر بگذارد.</li>
+      </ul>
+
+      <h3>۴. اطلاعات و فهرست‌های کاربران</h3>
+      <ul>
+        <li>کاربران مسئول نگهداری و تهیه نسخه پشتیبان از اطلاعات و فهرست‌های شخصی خود هستند.</li>
+        <li>SILVER TV تلاش می‌کند امکانات سایت را به شکل پایدار ارائه دهد، اما نمی‌تواند از حفظ دائمی اطلاعات در تمام شرایط اطمینان دهد.</li>
+        <li>کاربران نباید از امکانات سایت برای ذخیره یا انتشار محتوای غیرقانونی یا آسیب‌رسان استفاده کنند.</li>
+      </ul>
+
+      <h3>۵. مالکیت معنوی</h3>
+      <ul>
+        <li>نام، نشان تجاری، طراحی رابط کاربری و بخش‌های اختصاصی SILVER TV متعلق به مجموعه SILVER TV هستند، مگر آنکه خلاف آن مشخص شده باشد.</li>
+        <li>استفاده، بازنشر یا کپی‌برداری از بخش‌های اختصاصی سایت بدون کسب اجازه مجاز نیست.</li>
+        <li>حقوق پوسترها، تصاویر و اطلاعات متعلق به فیلم‌ها و سریال‌ها برای صاحبان اصلی آن‌ها محفوظ است.</li>
+      </ul>
+
+      <h3>۶. محدودیت مسئولیت</h3>
+      <ul>
+        <li>SILVER TV مسئول خسارات ناشی از اختلالات اینترنت، مشکلات سرویس‌های خارجی یا عوامل خارج از کنترل خود نیست.</li>
+        <li>ممکن است برخی امکانات سایت به‌صورت موقت یا دائمی تغییر کنند، محدود شوند یا از دسترس خارج شوند.</li>
+        <li>مدیریت سایت تلاش می‌کند مشکلات احتمالی را در کوتاه‌ترین زمان ممکن برطرف کند.</li>
+      </ul>
+
+      <h3>۷. تغییر در قوانین</h3>
+      <p>مدیریت SILVER TV این حق را دارد که در صورت نیاز، قوانین و شرایط استفاده را اصلاح یا به‌روزرسانی کند. نسخه جدید قوانین از زمان انتشار در همین صفحه معتبر خواهد بود.</p>
+
+      <h3>۸. تماس با مدیریت</h3>
+      <p>در صورت وجود هرگونه سؤال، پیشنهاد یا گزارش مشکل درباره قوانین و عملکرد سایت، می‌توانید از طریق راه‌های ارتباطی معرفی‌شده در SILVER TV با مدیریت در تماس باشید.</p>
+
+      <div class="terms-acceptance"><strong>با استفاده از SILVER TV، شما تأیید می‌کنید که قوانین و شرایط فوق را مطالعه کرده و پذیرفته‌اید.</strong></div>
+      <p class="terms-signature">SILVER TV Management</p>
+    </div>
   </div>
 </section>
+
+
+<section class="page" id="faq">
+  <div class="panel faq-panel" dir="rtl" lang="fa">
+    <div class="panel-head faq-panel-head"><h2 dir="ltr">Frequently Asked Questions</h2><span class="badge">SILVER TV</span></div>
+    <div class="faq-intro"><h1>سؤالات متداول</h1><p>پاسخ پرسش‌های رایج درباره حساب کاربری، همگام‌سازی اطلاعات و امکانات SILVER TV را اینجا پیدا کنید.</p></div>
+    <section class="faq-category"><h3>۱. حساب کاربری</h3>
+      <details class="faq-item"><summary>چطور در SILVER TV حساب کاربری بسازم؟</summary><p>از بخش Create Account گزینه Continue with Google را انتخاب کنید و با حساب گوگل خود وارد شوید. در اولین ورود، نام نمایشی و یک رمز عبور حداقل ۶ کاراکتری تعیین کنید تا بعداً بتوانید با ایمیل و رمز عبور هم وارد شوید.</p></details>
+      <details class="faq-item"><summary>چطور وارد حسابم شوم؟</summary><p>از گزینه ورود، ایمیل و رمز عبور حساب خود را وارد کنید و بررسی امنیتی صفحه را تکمیل کنید. اگر حساب را با گوگل ساخته‌اید، پس از تکمیل راه‌اندازی اولیه می‌توانید از ایمیل و رمز عبور تعیین‌شده استفاده کنید.</p></details>
+      <details class="faq-item"><summary>چطور رمز عبورم را تغییر بدهم؟</summary><p>وارد حساب شوید، به Setting و سپس Change Password بروید. رمز جدید را در دو کادر وارد و ذخیره کنید. رمز عبور باید حداقل ۶ کاراکتر باشد.</p></details>
+      <details class="faq-item"><summary>اگر رمز عبورم را فراموش کرده باشم چه کار کنم؟</summary><p>اگر هنوز در حساب خود وارد هستید، از بخش Setting رمز عبور را تغییر دهید. اگر از حساب خارج شده‌اید و امکان ورود ندارید، از صفحه Support با تیم پشتیبانی تماس بگیرید تا راهنمایی‌تان کنند.</p></details>
+      <details class="faq-item"><summary>چطور حساب کاربری‌ام را حذف کنم؟</summary><p>در Setting و قسمت Danger Zone گزینه Delete Account را انتخاب و تأیید کنید. حذف حساب به فعال بودن تابع امن delete_my_account در Supabase نیاز دارد؛ اگر این قابلیت روی سرور نصب نشده باشد، حذف انجام نمی‌شود و باید با مدیریت سایت تماس بگیرید.</p></details>
+    </section>
+    <section class="faq-category"><h3>۲. اطلاعات و همگام‌سازی</h3>
+      <details class="faq-item"><summary>فهرست‌ها و اطلاعات من کجا ذخیره می‌شوند؟</summary><p>پس از ورود به حساب، اطلاعات بخش‌های My List، Watchlist، Favorites و فهرست‌های مرتبط با حساب شما در پایگاه داده ابری Supabase ذخیره می‌شوند.</p></details>
+      <details class="faq-item"><summary>آیا می‌توانم از دستگاه دیگری به اطلاعاتم دسترسی داشته باشم؟</summary><p>بله. در دستگاه دیگر وارد همان حساب کاربری شوید تا اطلاعات ذخیره‌شده حساب شما بارگذاری شود. برای همگام‌سازی، اتصال اینترنت لازم است.</p></details>
+      <details class="faq-item"><summary>چرا فهرست‌هایم نمایش داده نمی‌شوند؟</summary><p>ابتدا مطمئن شوید با همان حساب قبلی وارد شده‌اید و اتصال اینترنت برقرار است. اگر پیام خطای بارگذاری اطلاعات ابری می‌بینید، ممکن است ارتباط با Supabase یا تنظیمات دسترسی پایگاه داده دچار مشکل شده باشد؛ صفحه را دوباره بارگذاری کنید و در صورت تداوم مشکل با پشتیبانی تماس بگیرید.</p></details>
+      <details class="faq-item"><summary>اگر از حسابم خارج شوم، اطلاعاتم پاک می‌شود؟</summary><p>خیر. خروج از حساب، اطلاعات ذخیره‌شده در فضای ابری حساب شما را حذف نمی‌کند. پس از ورود دوباره به همان حساب، اطلاعات بارگذاری می‌شوند.</p></details>
+      <details class="faq-item"><summary>اطلاعاتم چه زمانی همگام‌سازی می‌شوند؟</summary><p>تغییرات فهرست‌ها پس از انجام عملیات ذخیره، از طریق اینترنت به حساب شما ارسال می‌شوند. تا پایان ذخیره‌سازی، صفحه را نبندید و از اتصال اینترنت مطمئن باشید.</p></details>
+    </section>
+    <section class="faq-category"><h3>۳. امکانات سایت</h3>
+      <details class="faq-item"><summary>بخش My List چه کاربردی دارد؟</summary><p>در My List می‌توانید فیلم‌ها و سریال‌های موردنظر خود را به فهرست شخصی اضافه و اطلاعات آن‌ها مانند وضعیت تماشا را مدیریت کنید.</p></details>
+      <details class="faq-item"><summary>تفاوت Watchlist و Favorites چیست؟</summary><p>Watchlist برای نگهداری آثاری است که قصد دارید بعداً تماشا کنید. Favorites برای علامت‌گذاری و دسترسی سریع به آثار محبوب شماست.</p></details>
+      <details class="faq-item"><summary>بخش Series I've Watched برای چیست؟</summary><p>این بخش برای ثبت سریال‌هایی است که تماشا کرده‌اید. می‌توانید تعداد قسمت‌های دیده‌شده و مدت‌زمان هر قسمت را نیز ثبت کنید تا آمار تماشای شما محاسبه شود.</p></details>
+      <details class="faq-item"><summary>چطور یک فیلم یا سریال به فهرستم اضافه کنم؟</summary><p>به فهرست موردنظر بروید و گزینه افزودن را انتخاب کنید. نام اثر و اطلاعات درخواستی را وارد و ذخیره کنید. برای ذخیره تغییرات باید وارد حساب کاربری باشید.</p></details>
+      <details class="faq-item"><summary>Dashboard چه اطلاعاتی نشان می‌دهد؟</summary><p>داشبورد نمای کلی از فعالیت و فهرست‌های شما، از جمله موارد تازه اضافه‌شده و آثار منتخب را نمایش می‌دهد. بعضی اطلاعات آن با داده‌های حساب کاربری بارگذاری می‌شوند.</p></details>
+    </section>
+    <section class="faq-category"><h3>۴. رفع مشکلات</h3>
+      <details class="faq-item"><summary>چرا صفحه یا بخشی از سایت دیر بارگذاری می‌شود؟</summary><p>سرعت اینترنت، بارگذاری تصاویر و پاسخ‌گویی سرویس‌های خارجی می‌توانند روی زمان بارگذاری اثر بگذارند. اتصال اینترنت را بررسی و صفحه را دوباره بارگذاری کنید. اگر مشکل فقط در یک بخش ادامه داشت، از طریق Support اطلاع دهید.</p></details>
+      <details class="faq-item"><summary>چرا اطلاعاتی که اضافه می‌کنم ذخیره نمی‌شوند؟</summary><p>برای افزودن یا ویرایش اطلاعات باید وارد حساب باشید. اتصال اینترنت را بررسی کنید و مطمئن شوید پیام خطای ذخیره‌سازی دریافت نکرده‌اید. در صورت مشاهده خطای Supabase، جزئیات آن را برای پشتیبانی ارسال کنید.</p></details>
+      <details class="faq-item"><summary>چرا نمی‌توانم وارد حسابم شوم؟</summary><p>درستی ایمیل و رمز عبور را بررسی کنید و بررسی امنیتی ورود را کامل انجام دهید. اگر مشکل ادامه داشت، اتصال اینترنت را بررسی کنید و از طریق صفحه Support با تیم پشتیبانی در ارتباط باشید.</p></details>
+    </section>
+    <section class="faq-category"><h3>۵. حریم خصوصی و امنیت</h3>
+      <details class="faq-item"><summary>آیا حساب کاربری من امن است؟</summary><p>ورود و مدیریت حساب از طریق سرویس احراز هویت Supabase انجام می‌شود. برای محافظت بیشتر، رمز عبور قوی انتخاب کنید و اطلاعات ورود خود را در اختیار دیگران قرار ندهید.</p></details>
+      <details class="faq-item"><summary>آیا کاربران دیگر می‌توانند فهرست‌های من را ببینند؟</summary><p>فهرست‌ها به شناسه حساب کاربری شما متصل هستند و برای استفاده شخصی همان حساب طراحی شده‌اند؛ آن‌ها به‌عنوان فهرست عمومی نمایش داده نمی‌شوند. امنیت نهایی دسترسی به داده‌ها به پیکربندی صحیح سیاست‌های دسترسی Supabase نیز وابسته است.</p></details>
+    </section>
+    <p class="faq-contact">پاسخ سؤال خود را پیدا نکردید؟ از بخش <strong>Support</strong> با ما در ارتباط باشید.</p>
+  </div>
+</section>
+
+
 <footer class="app-credit">CREATED BY <span>AMIR SILVER</span></footer>
 </main>
 
@@ -377,6 +657,14 @@
   <div class="modal-actions"><button class="btn" id="cancelWatchAdd">Cancel</button><button class="btn primary" id="saveWatchAdd">Add to Watchlist</button></div>
  </div>
 </div>
+<div class="modal-wrap" id="cacheManagementModal" role="dialog" aria-modal="true" aria-labelledby="cacheManagementTitle">
+ <div class="modal cache-management-modal">
+  <h2 id="cacheManagementTitle">Clear Cache</h2>
+  <p class="cache-management-desc">Cached OMDb responses and poster references stored on this device.</p>
+  <div class="cache-size-panel"><span class="cache-size-label">Cache Size</span><strong id="cacheSizeValue">Calculating…</strong></div>
+  <div class="modal-actions cache-management-actions"><button type="button" class="btn" id="cacheManagementClose">Cancel</button><button type="button" class="btn danger" id="cacheManagementClear">Delete Cache</button></div>
+ </div>
+</div>
 <div class="modal-wrap" id="customItemModal">
  <div class="modal">
   <h2 id="customItemModalTitle">Add Item</h2>
@@ -425,9 +713,93 @@
   <div class="modal-actions"><button class="btn" id="overviewDetailClose">Close</button></div>
  </div>
 </div>
+<div class="premium-modal-wrap" id="premiumModal" aria-hidden="true">
+ <section class="premium-modal" role="dialog" aria-modal="true" aria-labelledby="premiumModalTitle">
+  <button class="premium-modal-close" id="premiumModalClose" type="button" aria-label="Close">×</button>
+  <div class="premium-crown" aria-hidden="true"><span>♛</span></div>
+  <p class="premium-eyebrow">SILVERTV EXCLUSIVE</p>
+  <h2 id="premiumModalTitle">ارتقا به پریمیوم</h2>
+  <p class="premium-modal-message" id="premiumModalMessage">برای استفاده از این قابلیت، حساب خود را به پریمیوم ارتقا دهید.</p>
+  <div class="premium-divider"></div>
+  <button class="premium-modal-cta" id="premiumModalDismiss" type="button">متوجه شدم</button>
+ </section>
+</div>
 <div class="toast" id="toast"></div>
 
+<section class="auth-backdrop" id="authBackdrop" aria-hidden="true">
+  <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <button class="auth-close" id="authClose" type="button" aria-label="Close">×</button>
+    <div class="auth-brand">SILVER<span>TV</span></div>
+    <p class="auth-eyebrow">YOUR PERSONAL CINEMA</p>
+    <h2 id="authTitle">Welcome Back</h2>
+    <p class="auth-subtitle" id="authSubtitle">Sign in to continue to your account.</p>
+    <div class="auth-tabs" role="tablist" aria-label="Account access">
+      <button class="auth-tab active" id="loginTab" type="button" role="tab" aria-selected="true">Login</button>
+      <button class="auth-tab" id="registerTab" type="button" role="tab" aria-selected="false">Create Account</button>
+    </div>
+    <form id="loginForm" class="auth-form">
+      <label for="loginEmail">Email Address</label>
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="name@example.com" required>
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required minlength="6">
+      <div id="loginTurnstile" class="login-turnstile" aria-label="Security verification"></div>
+      <button class="auth-submit" type="submit">Login</button>
+    </form>
+    <div id="registerForm" class="auth-form" hidden>
+      <label class="terms-consent" for="termsConsent">
+        <input id="termsConsent" type="checkbox">
+        <span> I agree to the <a href="#termsConditions" id="termsConsentLink">Terms &amp; Conditions</a> of this website.</span>
+      </label>
+      <button class="auth-submit google-auth-btn" id="googleSignUp" type="button" disabled><svg class="google-mark" aria-hidden="true" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11c-.5 2.5-2 4.6-4.2 6v5.1h6.8c4-3.7 6.4-9.1 6.4-14.8z"/><path fill="#34A853" d="M24 44c5.4 0 10-1.8 13.4-4.8l-6.8-5.1c-1.8 1.2-4 1.9-6.6 1.9-5.1 0-9.4-3.4-11-8H4.1v5.3C7.5 39.4 15.1 44 24 44z"/><path fill="#FBBC05" d="M13 28c-.5-1.3-.8-2.6-.8-4s.3-2.7.8-4V14.7H4.1C2.7 17.5 2 20.7 2 24s.7 6.5 2.1 9.3L13 28z"/><path fill="#EA4335" d="M24 10.1c2.9 0 5.5 1 7.5 3l5.8-5.8C33.8 3.9 29.2 2 24 2 15.1 2 7.5 6.6 4.1 14.7L13 20c1.6-4.6 5.9-9.9 11-9.9z"/></svg> Continue with Google</button>
+      <form id="googleProfileForm" class="auth-form google-profile-form" hidden>
+        <p class="google-profile-note">Your email is confirmed through Google. Choose a name and password for future email/password sign-ins.</p>
+        <label for="googleProfileName">Name</label>
+        <input id="googleProfileName" type="text" autocomplete="nickname" placeholder="Your name" required maxlength="40">
+        <label for="googleProfilePassword">Password</label>
+        <input id="googleProfilePassword" type="password" autocomplete="new-password" placeholder="At least 6 characters" required minlength="6">
+        <label for="googleProfilePasswordConfirm">Confirm Password</label>
+        <input id="googleProfilePasswordConfirm" type="password" autocomplete="new-password" placeholder="Re-enter your password" required minlength="6">
+        <button class="auth-submit" type="submit">Save Profile</button>
+      </form>
+    </div>
+    <p class="auth-message" id="authModalMessage" role="status" aria-live="polite"></p>
+    <div class="auth-footnote">Your account is securely managed by Supabase. Email verification may be required.</div>
+  </div>
+</section>
+
+<div class="password-modal-wrap" id="passwordModal" aria-hidden="true">
+  <section class="password-modal" role="dialog" aria-modal="true" aria-labelledby="passwordModalTitle">
+    <button class="password-modal-close" id="passwordModalClose" type="button" aria-label="Close">×</button>
+    <div class="password-modal-icon" aria-hidden="true">🔐</div>
+    <p class="password-modal-kicker">ACCOUNT SECURITY</p>
+    <h2 id="passwordModalTitle">Change Password</h2>
+    <p class="password-modal-desc">Enter your new password, then confirm it.</p>
+    <label for="profileNewPassword">New Password</label>
+    <div class="password-input-wrap"><input id="profileNewPassword" type="password" autocomplete="new-password" minlength="6" placeholder="At least 6 characters"><button class="password-eye" type="button" data-password-toggle="profileNewPassword" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <label for="profileConfirmPassword">Confirm Password</label>
+    <div class="password-input-wrap"><input id="profileConfirmPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Re-enter your password"></div>
+    <button class="auth-submit profile-password-save" id="saveProfilePassword" type="button">Save New Password</button>
+    <p class="password-modal-note" id="passwordModalNote" role="status" aria-live="polite"></p>
+  </section>
+</div>
+
+<script>
+// Sidebar category toggles: minimalist chevron, located before each group title.
+document.querySelectorAll('.nav-group').forEach((group) => {
+  const toggle = group.querySelector('.nav-label');
+  const items = group.querySelector('.nav-group-items');
+  if (!toggle || !items) return;
+  toggle.addEventListener('click', () => {
+    const isOpen = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', String(!isOpen));
+    group.classList.toggle('is-collapsed', isOpen);
+  });
+});
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script>
 <script src="/app.js" defer></script>
+<script src="/auth.js" defer></script>
 </body>
 </html>
 
